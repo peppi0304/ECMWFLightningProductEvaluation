@@ -106,7 +106,7 @@ library(ncdf4)
 
 ## dimensions
 londim <- ncdim_def("longitude", "degrees_east", as.double(lon))
-latdim <- ncdim_def("latitude", "degrees_east", as.double(lat))
+latdim <- ncdim_def("latitude", "degrees_north", as.double(lat))
 timedim <- ncdim_def("time",
 	units = "hours since 1970-01-01",
 	vals = as.double(tm)
