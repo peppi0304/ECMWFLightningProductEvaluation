@@ -50,7 +50,7 @@ message("\nSpecify grid:")
 print(grd)
 
 ## Load ALDIS data
-aldis <- load_aldis("/mnt/storage/winter_lightning/ALDIS/aldis2000_2020.sqlite",
+aldis <- load_aldis("/mnt/storage/winter_lightning/ALDIS/aldis2000_2021.sqlite",
     region = "austria",
     years = opt$year,
     months = opt$month,
