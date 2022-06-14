@@ -1,3 +1,6 @@
+"""
+@author: Sebastian Dobesberger and Thorsten Simon"""
+
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -20,26 +23,20 @@ EF = os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_{:02d}.nc'.format(a
 AF = os.path.join(args.filepath, 'data', 'ALDIS', 'flashcounts_{}-{:02d}.nc'.format(args.year, args.month))
 OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{:02d}_+{:02d}.parquet'.format(args.year, args.month, args.leadtime))
 
+# Open datasets
 e = xr.open_dataset(EF)
 a = xr.open_dataset(AF)
 
-#Changes the "wrong" coordinates. I think e.longitude and e.latitude are used for xr.combine_by_coords
-#e.coords['longitude'] = e.coords['longitude'].round(1).astype(np.float32())
-#e.coords['latitude'] = e.coords['latitude'].round(1).astype(np.float32())
+# Make coordinates of both datasets to same type and round to 1 decimal
+e.coords['longitude'] = e.coords['longitude'].astype(np.float64()).round(1)
+e.coords['latitude'] = e.coords['latitude'].astype(np.float64()).round(1)
 
-#a.coords['longitude'] = a.coords['longitude'].round(1).astype(np.float32())
-#a.coords['latitude'] = a.coords['latitude'].round(1).astype(np.float32())
+a.coords['longitude'] = a.coords['longitude'].astype(np.float64()).round(1)
+a.coords['latitude'] = a.coords['latitude'].astype(np.float64()).round(1))
 
-# provisional fix until aldis_prepocess fixed
-a.latitude.attrs['units'] = 'degrees_north'
-
+# Combine both datasets with xarray
 ds = xr.combine_by_coords([a, e], join='inner')
+# Make a dataframe out of it
 df = ds.to_dataframe()
+# Save dataframe to a parquet file to the OF path
 df.to_parquet(OF)
-
-#os.makedirs(os.path.join(args.filepath,'data', 'MERGED'), exist_ok=True)
-#df.to_csv(os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{:02d}_+{:02d}.csv'.format(args.year, args.month, args.leadtime)))
-
-
-
-
