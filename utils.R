@@ -7,7 +7,9 @@ library("colorspace")
 # pathtodata = file.path("E:","Uni","Masterarbeit")
 
 # Example to test plot_map
-path = "E:\\Uni\\Masterarbeit\\data\\MERGED\\EC_ALD_2020_08_+12.parquet"
+#path = "E:\\Uni\\Masterarbeit\\data\\MERGED\\EC_ALD_2020_08_+06.parquet"
+#path = "E:\\Uni\\Masterarbeit\\data\\MERGED\\test.parquet"
+path = "E:\\Uni\\Masterarbeit\\data\\MERGED\\EC_ALD_2019_2020_+12.parquet"
 df <- read_parquet(path)
 df <- aggregate(litota6 ~ latitude + longitude, df, FUN = mean)
 
