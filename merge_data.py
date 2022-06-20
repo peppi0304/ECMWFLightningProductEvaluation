@@ -23,7 +23,7 @@ args = parser.parse_args()
 rng = range(args.yearstart,args.yearend+1)
 EF = []
 for i in rng:
-  EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{:02d}.nc'.format(i,args.leadtime)))
+  EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,args.leadtime)))
 
 AF = os.path.join(args.filepath, 'data', 'ALDIS', '*.nc')
 OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{}_+{:02d}.parquet'.format(args.yearstart, args.yearend, args.leadtime))
