@@ -11,37 +11,43 @@ import argparse
 parser = argparse.ArgumentParser(description='')
 
 parser.add_argument('filepath', type=str, help='Filepath to the data folder', metavar='filepath')
-parser.add_argument('yearstart', type=int, help='Which starting year of data should be chosen.', metavar='year')
-parser.add_argument('yearend', type=int, help='Which ending year of data should be chosen.', metavar='year')
+parser.add_argument('yearstart', type=int, help='Which starting year of data should be chosen.', metavar='yearstart')
+parser.add_argument('yearend', type=int, help='Which ending year of data should be chosen.', metavar='yearend')
 #parser.add_argument('month', type=int, help='Which month of data should be chosen', metavar='month')
-parser.add_argument('leadtime', type=int, help='How many hours of leadtime of the ECMWF forecast in 6 hour steps from 06 to 72', metavar='leadtime')
+parser.add_argument('leadtimestart', type=int, help='How many hours of leadtime of the ECMWF forecast in 6 hour steps from 06 to 72', metavar='leadtimestart')
+parser.add_argument('leadtimeend', type=int, help='How many hours of leadtime of the ECMWF forecast in 6 hour steps from 06 to 72', metavar='leadtimeend')
 #parser.add_argument('outputname', type=str, help='Outputfiles will be stored into merge_data within the data folder', metavar='outputname in data\\merge_data')
 
 args = parser.parse_args()
 
-# Create filepaths
-rng = range(args.yearstart,args.yearend+1)
-EF = []
-for i in rng:
-  EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,args.leadtime)))
+leadtimes = range(args.leadtimestart, args.leadtimeend+6, 6)
 
-AF = os.path.join(args.filepath, 'data', 'ALDIS', '*.nc')
-OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{}_+{:02d}.parquet'.format(args.yearstart, args.yearend, args.leadtime))
+for l in leadtimes:
+  # Create filepaths
+  rng = range(args.yearstart, args.yearend+1)
+  EF = []
 
-# Open datasets
-e = xr.open_mfdataset(EF)
-a = xr.open_mfdataset(AF)
+  for i in rng:
+    EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,l)))
 
-# Make coordinates of both datasets to same type and round to 1 decimal
-e.coords['longitude'] = e.coords['longitude'].astype(np.float64()).round(1)
-e.coords['latitude'] = e.coords['latitude'].astype(np.float64()).round(1)
+  AF = os.path.join(args.filepath, 'data', 'ALDIS', '*.nc')
+  OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{}_+{:02d}.parquet'.format(args.yearstart, args.yearend, l))
 
-a.coords['longitude'] = a.coords['longitude'].astype(np.float64()).round(1)
-a.coords['latitude'] = a.coords['latitude'].astype(np.float64()).round(1)
+  # Open datasets
+  e = xr.open_mfdataset(EF)
+  a = xr.open_mfdataset(AF)
 
-# Combine both datasets with xarray
-ds = xr.combine_by_coords([a, e], join='inner')
-# Make a dataframe out of it
-df = ds.to_dataframe()
-# Save dataframe to a parquet file to the OF path
-df.to_parquet(OF) # , partition_cols=['time']
+  # Make coordinates of both datasets to same type and round to 1 decimal
+  e.coords['longitude'] = e.coords['longitude'].astype(np.float64()).round(1)
+  e.coords['latitude'] = e.coords['latitude'].astype(np.float64()).round(1)
+
+  a.coords['longitude'] = a.coords['longitude'].astype(np.float64()).round(1)
+  a.coords['latitude'] = a.coords['latitude'].astype(np.float64()).round(1)
+
+  # Combine both datasets with xarray
+  ds = xr.combine_by_coords([a, e], join='inner')
+  # Make a dataframe out of it
+  df = ds.to_dataframe()
+  # Save dataframe to a parquet file to the OF path
+  df.to_parquet(OF) # , partition_cols=['time']
+  del rng, EF, AF, OF, e, a, ds, df
