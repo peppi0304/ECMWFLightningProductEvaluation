@@ -6,6 +6,7 @@ import pandas as pd
 import xarray as xr
 import os
 import argparse
+import warnings
 
 # Setup for Argument Parser
 parser = argparse.ArgumentParser(description='')
@@ -28,7 +29,11 @@ for l in leadtimes:
   EF = []
 
   for i in rng:
-    EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,l)))
+    if i == 2018:
+      warnings.warn("2018 only has ECMWF lightning data from June on.")
+      EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_fromJune06_{}.nc'.format(i,l)))
+    else:
+      EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,l)))
 
   AF = os.path.join(args.filepath, 'data', 'ALDIS', '*.nc')
   OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{}_+{:02d}.parquet'.format(args.yearstart, args.yearend, l))
@@ -49,5 +54,9 @@ for l in leadtimes:
   # Make a dataframe out of it
   df = ds.to_dataframe()
   # Save dataframe to a parquet file to the OF path
+  df.reset_index(inplace=True)
+  df = df.assign(month=df.time.dt.month)
+  df = df.assign(year=df.time.dt.year)
+  #df.year = df.time.dt.year
   df.to_parquet(OF) # , partition_cols=['time']
   del rng, EF, AF, OF, e, a, ds, df
