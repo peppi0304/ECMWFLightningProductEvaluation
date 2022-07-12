@@ -17,7 +17,7 @@ library("svglite")
 
 plot_map <- function(ptd, ptp, leadtime, season = NULL, month = NULL, year = range(2019,2020),
                      col = c("#FFFFFF", rev(sequential_hcl(4, palette = "Purples 2"))), 
-                     title = "Lightning") { #, agg_by = NULL
+                     title = "Lightning", saveas = "svgpng") { #, agg_by = NULL
   if (all(!is.null(season), !is.null(month))) {
     stop("Only select season Or month Or none of the them to aggregate by.")
   }
@@ -38,13 +38,13 @@ plot_map <- function(ptd, ptp, leadtime, season = NULL, month = NULL, year = ran
                                 month >8 & month <= 11 ~ 4))
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + season, data = xx[xx$season==season,], FUN = mean)
     season_str <- c("DJF", "MAM", "JJA", "SON")
-    title <- paste(title, season_str[season], sprintf("%d to %d +%02d h", year[1], year[2], leadtime))
+    title <- paste(title, season_str[season], sprintf("%d to %d %s +%02d h", year[1], year[2], season_str[season], leadtime))
     ptp <- file.path(ptp, sprintf("A_E_%d_%d_s%s_+%02dh.svg", year[1], year[2], season_str[season], leadtime))
     
   } else if (any(month<=12 & month>=1)) {
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + month, data = x[x$month==month,], FUN = mean)
     month_str <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    title <- paste(title, month_str[month], sprintf("%d to %d +%02d h", year[1], year[2], leadtime))
+    title <- paste(title, month_str[month], sprintf("%d to %d %s +%02d h", year[1], year[2], month_str[month], leadtime))
     ptp <- file.path(ptp, sprintf("A_E_%d_%d_m%s_+%02dh.svg", year[1], year[2], month_str[month], leadtime))
     
   } else if (all(is.null(season), is.null(month))) {
@@ -88,16 +88,42 @@ plot_map <- function(ptd, ptp, leadtime, season = NULL, month = NULL, year = ran
                   labels = c("ALDIS", "ECMWF"),
                   nrow = 1, ncol = 2)
   
-  #ggsave(substr(ptp, 26, nchar(ptp)), plot = AE, device = "svg", path = substr(ptp, 1, 25), bg = "grey50", width = 20, height = 10*ratio)#, scale = ratio)
   
-  #svglite not faster than svg but half the space for plots
-  svglite(ptp, bg = "grey50", width = 20, height = 10*ratio)
-  print(AE)
-  dev.off()
+  if (saveas=="svg") {
+    #ggsave(substr(ptp, 26, nchar(ptp)), plot = AE, device = "svg", path = substr(ptp, 1, 25), bg = "grey50", width = 20, height = 10*ratio)#, scale = ratio)
+    
+    #svglite not faster than svg but half the space for plots
+    svglite(ptp, bg = "grey50", width = 20, height = 10*ratio)
+    print(AE)
+    dev.off()
+    
+    #svg(ptp, bg = "grey50", width = 20, height = 10*ratio)
+    #print(AE)
+    #dev.off()
+    
+  } else if (saveas=="png") {
+    png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = "grey50", width = 20, height = 10*ratio, units = "in", res = 150)
+    print(AE)
+    dev.off()
+    
+  } else if (saveas=="svgpng") {
+    #svglite not faster than svg but half the space for plots
+    svglite(ptp, bg = "grey50", width = 20, height = 10*ratio)
+    print(AE)
+    dev.off()
+    
+    png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = "grey50", width = 20, height = 10*ratio, units = "in", res = 150)
+    print(AE)
+    dev.off()
+    
+  } else {
+    stop("Only select svg or png or svgpng as string for saveas input.")
+  }
   
-  #svg(ptp, bg = "grey50", width = 20, height = 10*ratio)
-  #print(AE)
-  #dev.off()
+  
+
+  
+
   
   plot_list <- list(AE)#, time_load, time_if, time_plot, time_save)
   return(plot_list)
