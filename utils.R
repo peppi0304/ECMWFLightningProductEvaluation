@@ -27,7 +27,7 @@ plot_map <- function(ptd, ptp, leadtime,
                      yearrng = range(2019,2020),
                      year = yearrng,
                      col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5]), 
-                     quant = c(.3, .5, .7, .9), # quant = c(0, .3, .5, .7, .9, 1)
+                     quant = c(0, .3, .5, .7, .9, 1), # quant = c(0, .3, .5, .7, .9, 1) c(.3, .5, .7, .9)
                      title = "Lightning",
                      plottype = "both",
                      saveas = "svgpng") { #, agg_by = NULL
@@ -36,8 +36,8 @@ plot_map <- function(ptd, ptp, leadtime,
     stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
   }
   
-  if ((length(col)-length(quant)-1)!=0) { # (length(col)-length(quant))!=0
-    stop("Length of col must be one longer than length of quant.") # "Length of col must be the same length as quant."
+  if ((length(col)-length(quant)+1)!=0) { # (length(col)-length(quant)+1)!=0  # (length(col)-length(quant)-1)!=0
+    stop("Length of col must be the same length as quant.") # "Length of col must be the same length as quant." # Length of col must be one longer than length of quant.
   }
   
   eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR", "CNTR_RG_01M_2020_4326-polygon.shp")
@@ -115,15 +115,15 @@ plot_map <- function(ptd, ptp, leadtime,
   
   Dbreaks <- round(as.numeric(quantile(xx$diff, probs = quant)), 7)
   
-  Amax <- ceiling(max(xx$aldis*10))/10 # ceiling(max(xx$aldis*conv*10)/10)
-  Emax <- ceiling(max(xx$ecmwf*10))/10 # ceiling(max(xx$ecmwf*conv*10)/10)
-  Amin <- floor(min(xx$aldis*10))/10 # floor(min(xx$aldis*conv*10)/10)
-  Emin <- floor(min(xx$ecmwf*10))/10 # floor(min(xx$ecmwf*conv*10)/10)
+  #Amax <- ceiling(max(xx$aldis*10))/10 # ceiling(max(xx$aldis*conv*10)/10)
+  #Emax <- ceiling(max(xx$ecmwf*10))/10 # ceiling(max(xx$ecmwf*conv*10)/10)
+  #Amin <- floor(min(xx$aldis*10))/10 # floor(min(xx$aldis*conv*10)/10)
+  #Emin <- floor(min(xx$ecmwf*10))/10 # floor(min(xx$ecmwf*conv*10)/10)
   
-  cat( c( "max aldis",max(xx$aldis), "\n", "max ecmwf",  max(xx$ecmwf) ) )
+  #cat( c( "max aldis",max(xx$aldis), "\n", "max ecmwf",  max(xx$ecmwf), "\n" ) )
   
-  Dmax <- ceiling(max(xx$diff)*10)/10
-  Dmin <- floor(min(xx$diff)*10)/10
+  #Dmax <- ceiling(max(xx$diff)*10)/10
+  #Dmin <- floor(min(xx$diff)*10)/10
 
   
   
@@ -134,8 +134,8 @@ plot_map <- function(ptd, ptp, leadtime,
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
-                   breaks = Abreaks, # Abreaks[-c(1,length(Abreaks))]
-                   limits = c(Amin, Amax), # Abreaks[c(1,length(Abreaks))]
+                   breaks = Abreaks[-c(1,length(Abreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
+                   limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10) # Abreaks[c(1,length(Abreaks))], # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
@@ -151,8 +151,8 @@ plot_map <- function(ptd, ptp, leadtime,
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
-                   breaks = Ebreaks, # Ebreaks[-c(1,length(Ebreaks))]
-                   limits = c(Emin, Emax), # Ebreaks[c(1,length(Ebreaks))]
+                   breaks = Ebreaks[-c(1,length(Ebreaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
+                   limits = c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[length(Ebreaks)]*10)/10), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10)  # Ebreaks[c(1,length(Ebreaks))], # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
@@ -180,8 +180,8 @@ plot_map <- function(ptd, ptp, leadtime,
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
-                   breaks = Dbreaks,
-                   limits = c(Dmin, Dmax),
+                   breaks = Dbreaks[-c(1,length(Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
+                   limits = c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[length(Dbreaks)]*10)/10), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10) # Dbreaks[c(1,length(Dbreaks))], # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
