@@ -24,7 +24,7 @@ library("DeLuciatoR") # get_dims
 plot_map <- function(ptd, ptp, leadtime,
                      season = NULL,
                      month = NULL,
-                     yearrng = range(2019,2020),
+                     yearrng = range(2019,2021),
                      year = yearrng,
                      col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5]), 
                      quant = c(0, .3, .5, .7, .9, 1), # quant = c(0, .3, .5, .7, .9, 1) c(.3, .5, .7, .9)
@@ -43,13 +43,14 @@ plot_map <- function(ptd, ptp, leadtime,
   eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR", "CNTR_RG_01M_2020_4326-polygon.shp")
   eu <- st_read(eu, quiet = TRUE)
   eu <- st_geometry(eu)
+  #st_crs(eu) <- 4326
 
   ptm <- file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d_+%02d.parquet", yearrng[1], yearrng[2], leadtime))
   x <- read_parquet(ptm)
   x <- rename(x, ecmwf = litota6, aldis = flash)
 
-  x <- subset(x, x$year == year)
-  
+  x <- subset(x, x$year == year) # x$
+  #x <- x[which(x$year == year),]
   
   
   
@@ -61,32 +62,27 @@ plot_map <- function(ptd, ptp, leadtime,
                                 month >5 & month <= 8 ~ 3,
                                 month >8 & month <= 11 ~ 4))
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + season, data = subset(xx, xx$season==season), FUN = mean)
-    season_str <- c("DJF", "MAM", "JJA", "SON")
-    #title <- paste(title, season_str[season], sprintf("%d to %d %s +%02d h", yearrng[1], yearrng[2], season_str[season], leadtime))
-    #ptp <- file.path(ptp, sprintf("A_E_%d_%d_s%s_+%02dh.svg", yearrng[1], yearrng[2], season_str[season], leadtime))
-    ptp_title <- ptp_title_maker(ptp, title, year, leadtime, season_str = season_str)
+    
+    ptp_title <- ptp_title_maker(ptp, title, year, leadtime, season = season)
     title <- ptp_title[[1]]
     ptp <- ptp_title[[2]]
     
   } else if (any(month<=12 & month>=1)) {
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + month, data = subset(x, x$month==month), FUN = mean)
-    month_str <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    #title <- paste(title, month_str[month], sprintf("%d to %d +%02d h", yearrng[1], yearrng[2], leadtime))
-    #ptp <- file.path(ptp, sprintf("A_E_%d_%d_m%s_+%02dh.svg", yearrng[1], yearrng[2], month_str[month], leadtime))
-    ptp_title <- ptp_title_maker(ptp, title, year, leadtime, month_str = month_str)
+    
+    ptp_title <- ptp_title_maker(ptp, title, year, leadtime, month = month)
     title <- ptp_title[[1]]
     ptp <- ptp_title[[2]]
     
   } else if (all(is.null(season), is.null(month))) {
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude, data = x, FUN = mean)
-    #title <- paste(title, sprintf("%d to %d +%02d h", yearrng[1], yearrng[2], leadtime))
-    #ptp <- file.path(ptp, sprintf("A_E_%d_%d_+%02dh.svg", yearrng[1], yearrng[2], leadtime))
+    
     ptp_title <- ptp_title_maker(ptp, title, year, leadtime)
     title <- ptp_title[[1]]
     ptp <- ptp_title[[2]]
     
   } else {
-    stop("Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
+    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
   }
   
   
@@ -105,9 +101,9 @@ plot_map <- function(ptd, ptp, leadtime,
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
   
   # Conversion
-  xx$aldis <- xx$aldis/xx$area*4*conv # *4
+  xx$aldis <- xx$aldis/xx$area*4*conv # *4 from "per 6 hours" to "per day"
   xx$ecmwf <- xx$ecmwf*conv
-  xx$diff <- (xx$ecmwf-xx$aldis)^2*conv # (ecmwf-aldis)^2
+  xx$diff <- (xx$ecmwf-xx$aldis)^2 # (ecmwf-aldis)^2 # (xx$ecmwf-xx$aldis)^2*conv
   
   #quant <- quant  # seq(0, 1, 0.25)
   Abreaks <- as.numeric(quantile(xx$aldis, probs = quant))#*conv
@@ -135,7 +131,7 @@ plot_map <- function(ptd, ptp, leadtime,
                    scale_name = "stepsn", 
                    palette = function(x) col,
                    breaks = Abreaks[-c(1,length(Abreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
-                   limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10) # Abreaks[c(1,length(Abreaks))], # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
+                   limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
@@ -152,7 +148,7 @@ plot_map <- function(ptd, ptp, leadtime,
                    scale_name = "stepsn", 
                    palette = function(x) col,
                    breaks = Ebreaks[-c(1,length(Ebreaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
-                   limits = c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[length(Ebreaks)]*10)/10), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10)  # Ebreaks[c(1,length(Ebreaks))], # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
+                   limits = c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[length(Ebreaks)]*10)/10), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10), # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
@@ -181,7 +177,7 @@ plot_map <- function(ptd, ptp, leadtime,
                    scale_name = "stepsn", 
                    palette = function(x) col,
                    breaks = Dbreaks[-c(1,length(Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
-                   limits = c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[length(Dbreaks)]*10)/10), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10) # Dbreaks[c(1,length(Dbreaks))], # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
+                   limits = c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[length(Dbreaks)]*10)/10), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10), # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
                    show.limits = TRUE, 
                    guide = "colorsteps") +
       geom_sf(data = eu, fill = NA) +
@@ -241,6 +237,7 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = "grey50") 
     
   } else if (saveas=="svgpng") {
     #svglite not faster than svg but half the space for plots
+    #print(c("ptp",ptp))
     svglite(ptp, bg = bg, width = width, height = height)
     print(AE)
     dev.off()
@@ -257,17 +254,20 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = "grey50") 
 }
 
 
-ptp_title_maker <- function(ptp, title, year, leadtime, season_str = NULL, month_str = NULL) {
+ptp_title_maker <- function(ptp, title, year, leadtime, season = NULL, month = NULL) {
+  season_str <- c("DJF", "MAM", "JJA", "SON")
+  month_str <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+  
   if (length(year)>=2) {
-    if (!is.null(season_str)) {
-      title <- paste(title, season_str[season], sprintf("%d to %d %s +%02d h", year[1], year[2], season_str[season], leadtime))
+    if (!is.null(season)) {
+      title <- paste(title, season_str[season], sprintf("from %d to %d +%02d h", year[1], year[2], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_%d_s%s_+%02dh.svg", year[1], year[2], season_str[season], leadtime))
       
-    } else if (!is.null(month_str)) {
+    } else if (!is.null(month)) {
       title <- paste(title, month_str[month], sprintf("%d to %d +%02d h", year[1], year[2], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_%d_m%s_+%02dh.svg", year[1], year[2], month_str[month], leadtime))
       
-    } else if (all(is.null(season_str), is.null(month_str))) {
+    } else if (all(is.null(season), is.null(month))) {
       title <- paste(title, sprintf("%d to %d +%02d h", year[1], year[2], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_%d_+%02dh.svg", year[1], year[2], leadtime))
       
@@ -276,15 +276,15 @@ ptp_title_maker <- function(ptp, title, year, leadtime, season_str = NULL, month
     }
 
   } else if (length(year)<=1) {
-    if (!is.null(season_str)) {
-      title <- paste(title, season_str[season], sprintf("%d %s +%02d h", year[1], season_str[season], leadtime))
+    if (!is.null(season)) {
+      title <- paste(title, season_str[season], sprintf("from %d +%02d h", year[1], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_s%s_+%02dh.svg", year[1], season_str[season], leadtime))
       
-    } else if (!is.null(month_str)) {
+    } else if (!is.null(month)) {
       title <- paste(title, month_str[month], sprintf("%d +%02d h", year[1], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_m%s_+%02dh.svg", year[1], month_str[month], leadtime))
       
-    } else if (all(is.null(season_str), is.null(month_str))) {
+    } else if (all(is.null(season), is.null(month))) {
       title <- paste(title, sprintf("%d +%02d h", year[1], leadtime))
       ptp <- file.path(ptp, sprintf("A_E_%d_+%02dh.svg", year[1], leadtime))
       
