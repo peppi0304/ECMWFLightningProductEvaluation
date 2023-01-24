@@ -27,9 +27,10 @@ plot_map <- function(ptd, ptp, leadtime,
                      yearrng = range(2019,2021),
                      year = yearrng,
                      col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5]), 
-                     quant = c(0, .3, .5, .7, .9, 1), # quant = c(0, .3, .5, .7, .9, 1) c(.3, .5, .7, .9)
+                     col_diff = c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
+                     quant = c(0, .4, .6, .8, .9, 1), # quant = c(0, .3, .5, .7, .9, 1) c(.3, .5, .7, .9)
                      title = "Lightning",
-                     plottype = "both",
+                     plottype = NULL,
                      saveas = "svgpng") { #, agg_by = NULL
   
   if (all(!is.null(season), !is.null(month))) {
@@ -49,33 +50,31 @@ plot_map <- function(ptd, ptp, leadtime,
   x <- read_parquet(ptm)
   x <- rename(x, ecmwf = litota6, aldis = flash)
 
-  x <- subset(x, x$year == year) # x$
-  #x <- x[which(x$year == year),]
-  
+  #x <- subset(x, x$year == year)
   
   
   ## Aggregate over specified time period  
   if (any(season<=4 & season>=1)) {
-    xx <- x %>%
+    x <- x %>%
       mutate(season = case_when(month <=2 | month == 12 ~ 1,
                                 month >2 & month <= 5 ~ 2,
                                 month >5 & month <= 8 ~ 3,
                                 month >8 & month <= 11 ~ 4))
-    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + season, data = subset(xx, xx$season==season), FUN = mean)
+    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + season, data = x[x$season %in% season, ], FUN = mean) # subset(xx, xx$season==season)
     
     ptp_title <- ptp_title_maker(ptp, title, year, leadtime, season = season)
     title <- ptp_title[[1]]
     ptp <- ptp_title[[2]]
     
   } else if (any(month<=12 & month>=1)) {
-    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + month, data = subset(x, x$month==month), FUN = mean)
+    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + month, data = x[x$month %in% month, ], FUN = mean) # subset(x, x$month==month)
     
     ptp_title <- ptp_title_maker(ptp, title, year, leadtime, month = month)
     title <- ptp_title[[1]]
     ptp <- ptp_title[[2]]
     
   } else if (all(is.null(season), is.null(month))) {
-    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude, data = x, FUN = mean)
+    xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude, data = x[x$year %in% year, ], FUN = mean)
     
     ptp_title <- ptp_title_maker(ptp, title, year, leadtime)
     title <- ptp_title[[1]]
@@ -121,61 +120,64 @@ plot_map <- function(ptd, ptp, leadtime,
   #Dmax <- ceiling(max(xx$diff)*10)/10
   #Dmin <- floor(min(xx$diff)*10)/10
 
+  #cat(c("Abreaks", Abreaks,"\n"))
+  #cat(c("Ebreaks", Ebreaks,"\n"))
+  #cat(c("Dbreaks", Dbreaks,"\n"))
   
   
   ## Plot the aggregated data xx in specified plottypes
-  if (plottype == "both") {
-    A <- ggplot(data = xx) + # size = 3
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis), colour = "grey50", size = sep) + # /area*4*conv
-      binned_scale(aesthetics = "fill",
-                   scale_name = "stepsn", 
-                   palette = function(x) col,
-                   breaks = Abreaks[-c(1,length(Abreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
-                   limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
-                   show.limits = TRUE, 
-                   guide = "colorsteps") +
-      geom_sf(data = eu, fill = NA) +
-      geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
-      labs(fill = legend_title) +
-      #ggtitle(title) +
-      #theme(aspect.ratio = ratio, plot.title = element_text(hjust = 0.5)) +
-      xlim(min(x$longitude), max(x$longitude)) +
-      ylim(min(x$latitude), max(x$latitude))
+  #if (plottype == "both") {
+  A <- ggplot(data = xx) + # size = 3
+    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis), colour = "grey50", size = sep) + # /area*4*conv
+    binned_scale(aesthetics = "fill",
+                 scale_name = "stepsn", 
+                 palette = function(x) col,
+                 breaks = Abreaks[-c(1,length(Abreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
+                 limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
+                 show.limits = TRUE, 
+                 guide = "colorsteps") +
+    geom_sf(data = eu, fill = NA) +
+    geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
+    labs(fill = legend_title) +
+    #ggtitle(title) +
+    #theme(aspect.ratio = ratio, plot.title = element_text(hjust = 0.5)) +
+    xlim(min(x$longitude), max(x$longitude)) +
+    ylim(min(x$latitude), max(x$latitude))
+  
+  E <- ggplot(data = xx) + # size = 3
+    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf), colour = "grey50", size = sep) + # *conv
+    binned_scale(aesthetics = "fill",
+                 scale_name = "stepsn", 
+                 palette = function(x) col,
+                 breaks = Ebreaks[-c(1,length(Ebreaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
+                 limits = c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[length(Ebreaks)]*10)/10), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10), # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
+                 show.limits = TRUE, 
+                 guide = "colorsteps") +
+    geom_sf(data = eu, fill = NA) +
+    geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
+    labs(fill = legend_title) +
+    #ggtitle(title) +
+    #theme(aspect.ratio = ratio, plot.title = element_text(hjust = 0.5)) +
+    xlim(min(x$longitude), max(x$longitude)) +
+    ylim(min(x$latitude), max(x$latitude))
+  
+  AE <- ggarrange(A, E, 
+                  labels = c("ALDIS", "ECMWF"),
+                  nrow = 1, ncol = 2) #, common.legend = TRUE,legend="bottom")
+  AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = 14))
+
+  #ratio1plt <- 10/7.10
+  ratio <- 2*ratio1plt
+  width <- height*ratio
+
     
-    E <- ggplot(data = xx) + # size = 3
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf), colour = "grey50", size = sep) + # *conv
-      binned_scale(aesthetics = "fill",
-                   scale_name = "stepsn", 
-                   palette = function(x) col,
-                   breaks = Ebreaks[-c(1,length(Ebreaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
-                   limits = c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[length(Ebreaks)]*10)/10), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10), # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
-                   show.limits = TRUE, 
-                   guide = "colorsteps") +
-      geom_sf(data = eu, fill = NA) +
-      geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
-      labs(fill = legend_title) +
-      #ggtitle(title) +
-      #theme(aspect.ratio = ratio, plot.title = element_text(hjust = 0.5)) +
-      xlim(min(x$longitude), max(x$longitude)) +
-      ylim(min(x$latitude), max(x$latitude))
     
-    AE <- ggarrange(A, E, 
-                    labels = c("ALDIS", "ECMWF"),
-                    nrow = 1, ncol = 2) #, common.legend = TRUE,legend="bottom")
-    AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = 14))
-    cat(c("Abreaks", Abreaks,"\n"))
-    cat(c("Ebreaks", Ebreaks,"\n"))
-    #ratio1plt <- 10/7.10
-    ratio <- 2*ratio1plt
-    width <- height*ratio
-    
-    
-  } else if (plottype == "diff") {
-    AE <- ggplot(data = xx) + # size = 3
+  if (plottype == "+diff") {
+    AE_diff <- ggplot(data = xx) + # size = 3
       geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = diff), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
-                   palette = function(x) col,
+                   palette = function(x) col_diff,
                    breaks = Dbreaks[-c(1,length(Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
                    limits = c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[length(Dbreaks)]*10)/10), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10), # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
                    show.limits = TRUE, 
@@ -188,16 +190,18 @@ plot_map <- function(ptd, ptp, leadtime,
       xlim(min(x$longitude), max(x$longitude)) +
       ylim(min(x$latitude), max(x$latitude))
     
-    AE <- annotate_figure(AE, top = text_grob(paste(title, "squared difference ALDIS ECMWF"), color = "black", face = "bold", size = 14))
+    AE_diff <- annotate_figure(AE_diff, top = text_grob(paste(title, "squared difference ALDIS ECMWF"), color = "black", face = "bold", size = 14))
     
-    ptp <- paste(substr(ptp, 1, nchar(ptp)-4), "_diff", ".svg", sep = "")
+    ptp_diff <- paste(substr(ptp, 1, nchar(ptp)-4), "_diff", ".svg", sep = "")
     
-    ratio <- 1*ratio1plt
-    width <- height*ratio
+    ratio_diff <- 1*ratio1plt
+    width_diff <- height*ratio_diff
     
   } else {
-    stop("plottype can be either string 'both' or 'diff'")
+    stop("plottype can be either 'NULL' or '+diff'")
   }
+  
+  
   
   #asd <- data.frame(longitude = xx$longitude, latitude = xx$latitude)
   ##asd2 <- st_sf(asd)
@@ -205,8 +209,9 @@ plot_map <- function(ptd, ptp, leadtime,
   #asd3 <- st_geod_area(asd2)
 
   save_plot(AE, ptp, width, height, saveas = saveas, bg = "grey50")
+  save_plot(AE_diff, ptp_diff, width_diff, height, saveas = saveas, bg = "grey50")
   
-  plot_list <- list(AE)#, time_load, time_if, time_plot, time_save)
+  plot_list <- list(AE = AE, AE_diff = AE_diff)#, time_load, time_if, time_plot, time_save)
   return(plot_list)
 }
 
