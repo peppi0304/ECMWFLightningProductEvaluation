@@ -1,17 +1,18 @@
 #!/usr/bin/Rscript
 #SBATCH --job-name=flashcount
 #SBATCH --mail-type=NONE
-#SBATCH --mail-user=Thorsten.Simon@uibk.ac.at
 #SBATCH --ntasks=1
 #SBATCH --mem=8gb
 #SBATCH --time=01:00:00
-#SBATCH --output=__flashcount_%j.log
+#SBATCH --output=outfiles/__flashcount_%j.log
 message("-------------------------")
 message("Machine:   ", Sys.info()[["nodename"]])
 message("Directory: ", getwd())
 message("R:         ", R.version.string)
 message("Time:      ", Sys.time())
 message("-------------------------")
+
+# TODO: Check if the correct ALDIS-sqlite file loaded.
 
 library("optparse")
 library("EWL")
@@ -33,9 +34,10 @@ option_list <- list(
 opt_parser <- OptionParser(option_list = option_list)
 opt <- parse_args(opt_parser)
 
-ofile <- sprintf("data/ALDIS/flashcounts_%4d-%02d.nc", opt$year, opt$month)
+ofile_nc <- sprintf("/media/data/winter_lightning/ALDIS/subsets/total_flashcounts_%4d-%02d.nc", opt$year, opt$month)
+ofile_rds <- sprintf("/media/data/winter_lightning/ALDIS/subsets/total_flashcounts_%4d-%02d.rds", opt$year, opt$month)
 
-message("Prepare file: ", ofile)
+message("\nOutfiles are defined.")
 
 ## Specify grid (equivalent to ERA5)
 xmin <- 8.1 - .1/2
@@ -50,11 +52,12 @@ message("\nSpecify grid:")
 print(grd)
 
 ## Load ALDIS data
-aldis <- load_aldis("/mnt/storage/winter_lightning/ALDIS/aldis2000_2021.sqlite",
+aldis <- load_aldis("/media/data/winter_lightning/ALDIS/aldis2000_2022.sqlite",
     region = "austria",
     years = opt$year,
     months = opt$month,
-    sf = TRUE
+    sf = TRUE,
+    all_flashes = TRUE
 )
 aldis$time <- as.POSIXct(aldis$time, tz = "UTC")   ## Why do I need this?? Why it time not POSIX ??
 
@@ -62,16 +65,21 @@ message("\nLoaded ALDIS:")
 print(head(aldis))
 
 ## Set times vector
-tms <- seq(
-    from = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month)),
-    to = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month + 1L)),
-    by = 6 * 3600
-)
+# tms <- seq(
+#     from = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month)),
+#     to = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month + 1L)),
+#    by = 6 * 3600
+# )
+
+tms <- c(as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month)),
+	 as.POSIXct(sprintf("%d-%02d-%02d 23:59:59", opt$year, opt$month, lubridate::days_in_month(opt$month)))
+	 )
 
 message("\nSpecify time vector:")
-print(head(tms))
-message("...")
-print(tail(tms))
+print(tms)
+# print(head(tms))
+# message("...")
+# print(tail(tms))
 
 ## Count flashes
 flash <- count_flash(aldis, grd, tms)
@@ -80,22 +88,33 @@ flash <- count_flash(aldis, grd, tms)
 ## Covert data to array and define dimension values
 dlon <- length(unique(round(flash$longitude, 1)))
 dlat <- length(unique(round(flash$latitude, 1)))
-dt <- length(unique(flash$time))
+# idt <- length(unique(flash$time))
 
-lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
+# lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
+lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat))
 lat <- apply(lat_arr, 2, mean)
 stopifnot(identical(sort(unique(round(flash$latitude, 1))), lat))
 
-lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
+# lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
+lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat))
 lon <- apply(lon_arr, 1, mean)
 stopifnot(identical(sort(unique(round(flash$longitude, 1))), lon))
 
-tm_arr <- array(flash$time, dim = c(dlon, dlat, dt))
-tm <- apply(tm_arr, 3, mean)
-stopifnot(identical(sort(unique(flash$time)), as.POSIXct(tm, origin = "1970-01-01")))
-tm <- tm / 3600
+# tm_arr <- array(flash$time, dim = c(dlon, dlat, dt))
+# tm <- apply(tm_arr, 3, mean)
+# stopifnot(identical(sort(unique(flash$time)), as.POSIXct(tm, origin = "1970-01-01")))
+# tm <- tm / 3600
 
-x <- array(flash$counts, dim = c(dlon, dlat, dt))
+# x <- array(flash$counts, dim = c(dlon, dlat, dt))
+flash_dat <- array(flash$counts, dim = c(dlon, dlat))
+
+###########################################################################
+### save as rds
+###########################################################################
+
+flash_dat_rds <- flash_dat
+dimnames(flash_dat_rds) <- list(lon, lat)
+saveRDS(flash_dat_rds, file = ofile_rds)
 
 ###########################################################################
 ### make ncdf
@@ -107,24 +126,25 @@ library(ncdf4)
 ## dimensions
 londim <- ncdim_def("longitude", "degrees_east", as.double(lon))
 latdim <- ncdim_def("latitude", "degrees_north", as.double(lat))
-timedim <- ncdim_def("time",
-	units = "hours since 1970-01-01",
-	vals = as.double(tm)
-)
+# timedim <- ncdim_def("time",
+# 	units = "hours since 1970-01-01",
+# 	vals = as.double(tm)
+# )
 
 ## variable
 var_def <- ncvar_def(
 	name     = "flash",
 	units    = "counts",
-	dim      = list(londim, latdim, timedim),
+	# dim      = list(londim, latdim, timedim),
+	dim      = list(londim, latdim),
 	missval  = -32767,
-	longname = "counts_of_cloud_to_ground_flashes",
+	longname = "counts_of_total_flashes",
 	prec     = "short",
 	compression = 1L
 )
 
-var_nc <- nc_create(filename = ofile, var_def)
-ncvar_put(var_nc, var_def, x)
+var_nc <- nc_create(filename = ofile_nc, var_def)
+ncvar_put(var_nc, var_def, flash_dat)
 nc_close(var_nc)
 
 message("-------------------------")

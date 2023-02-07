@@ -6,7 +6,7 @@ pwd
 whoami
 echo " ------------------------- "
 
-for YEAR in {2018..2021}
+for YEAR in {2019..2022}
 do
 
 	for MON in {1..12}
