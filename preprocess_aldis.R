@@ -39,7 +39,6 @@ ofile_nc <- sprintf("%s/total_flashcounts_%4d-%02d.nc",
                     opath, opt$year, opt$month)
 ofile_rds <- sprintf("%s/total_flashcounts_%4d-%02d.rds",
                      opath, opt$year, opt$month)
-
 message("\nOutfiles are defined.")
 
 ## Specify grid (equivalent to ERA5)
@@ -78,9 +77,10 @@ tms <- seq(
 )
 
 message("\nSpecify time vector:")
-print(head(tms))
-message("...")
-print(tail(tms))
+print(tms)
+# print(head(tms))
+# message("...")
+# print(tail(tms))
 
 ## Count flashes
 flash <- count_flash(aldis, grd, tms)
@@ -89,13 +89,15 @@ flash <- count_flash(aldis, grd, tms)
 ## Covert data to array and define dimension values
 dlon <- length(unique(round(flash$longitude, 1)))
 dlat <- length(unique(round(flash$latitude, 1)))
-dt <- length(unique(flash$time))
+# idt <- length(unique(flash$time))
 
-lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
+# lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
+lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat))
 lat <- apply(lat_arr, 2, mean)
 stopifnot(identical(sort(unique(round(flash$latitude, 1))), lat))
 
-lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
+# lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
+lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat))
 lon <- apply(lon_arr, 1, mean)
 stopifnot(identical(sort(unique(round(flash$longitude, 1))), lon))
 
@@ -126,16 +128,17 @@ library(ncdf4)
 ## dimensions
 londim <- ncdim_def("longitude", "degrees_east", as.double(lon))
 latdim <- ncdim_def("latitude", "degrees_north", as.double(lat))
-timedim <- ncdim_def("time",
-	units = "hours since 1970-01-01",
-	vals = as.double(tm)
-)
+# timedim <- ncdim_def("time",
+# 	units = "hours since 1970-01-01",
+# 	vals = as.double(tm)
+# )
 
 ## variable
 var_def <- ncvar_def(
 	name     = "flash",
 	units    = "counts",
-	dim      = list(londim, latdim, timedim),
+	# dim      = list(londim, latdim, timedim),
+	dim      = list(londim, latdim),
 	missval  = -32767,
 	longname = "counts_of_total_flashes",
 	prec     = "short",
