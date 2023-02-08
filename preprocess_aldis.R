@@ -18,6 +18,7 @@ library("optparse")
 library("EWL")
 library("sf")
 library("ncdf4")
+library("lubridate")
 
 ## parse options
 option_list <- list(
@@ -27,7 +28,7 @@ option_list <- list(
     ),
     make_option(c("-m", "--month"),
         type = "integer",
-        default = 8
+        default = 12
     )
 )
 
@@ -66,21 +67,24 @@ aldis$time <- as.POSIXct(aldis$time, tz = "UTC")   ## Why do I need this?? Why i
 message("\nLoaded ALDIS:")
 print(head(aldis))
 
-# TODO check vector
 ## Set times vector
-tms <- seq(
-    from = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month)),
-    # to = as.POSIXct(sprintf("%d-%02d-%02d 23:59:59", opt$year, opt$month,
-    #                         lubridate::days_in_month(opt$month))), 
-    to = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month + 1L)),
-    by = 6 * 3600
-)
+cur_month <- as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month))
+next_month <- cur_month %m+% months(1)
+tms <- seq(cur_month, next_month, by = 6*3600)
+
+# tms <- seq(
+#     from = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month)),
+#     # to = as.POSIXct(sprintf("%d-%02d-%02d 23:59:59", opt$year, opt$month,
+#     #                         lubridate::days_in_month(opt$month))), 
+#     to = as.POSIXct(sprintf("%d-%02d-01 00:00:00", opt$year, opt$month + 1L)),
+#     by = 6 * 3600
+# )
 
 message("\nSpecify time vector:")
-print(tms)
-# print(head(tms))
-# message("...")
-# print(tail(tms))
+# print(tms)
+print(head(tms))
+message("...")
+print(tail(tms))
 
 ## Count flashes
 flash <- count_flash(aldis, grd, tms)
@@ -89,15 +93,13 @@ flash <- count_flash(aldis, grd, tms)
 ## Covert data to array and define dimension values
 dlon <- length(unique(round(flash$longitude, 1)))
 dlat <- length(unique(round(flash$latitude, 1)))
-# idt <- length(unique(flash$time))
+dt   <- length(unique(flash$time))
 
-# lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
-lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat))
+lat_arr <- array(round(flash$latitude, 1), dim = c(dlon, dlat, dt))
 lat <- apply(lat_arr, 2, mean)
 stopifnot(identical(sort(unique(round(flash$latitude, 1))), lat))
 
-# lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
-lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat))
+lon_arr <- array(round(flash$longitude, 1), dim = c(dlon, dlat, dt))
 lon <- apply(lon_arr, 1, mean)
 stopifnot(identical(sort(unique(round(flash$longitude, 1))), lon))
 
@@ -112,8 +114,8 @@ flash_dat <- array(flash$counts, dim = c(dlon, dlat, dt))
 ###########################################################################
 ### save as rds
 ###########################################################################
+message("  * write rds")
 
-# TODO check
 flash_dat_rds <- flash_dat
 dimnames(flash_dat_rds) <- list(lon, lat, as.character(tim))
 saveRDS(flash_dat_rds, file = ofile_rds)
@@ -123,22 +125,20 @@ saveRDS(flash_dat_rds, file = ofile_rds)
 ###########################################################################
 
 message("  * write netcdf")
-library(ncdf4)
 
 ## dimensions
 londim <- ncdim_def("longitude", "degrees_east", as.double(lon))
 latdim <- ncdim_def("latitude", "degrees_north", as.double(lat))
-# timedim <- ncdim_def("time",
-# 	units = "hours since 1970-01-01",
-# 	vals = as.double(tm)
-# )
+timedim <- ncdim_def("time",
+	units = "hours since 1970-01-01",
+	vals = as.double(tm)
+)
 
 ## variable
 var_def <- ncvar_def(
 	name     = "flash",
 	units    = "counts",
-	# dim      = list(londim, latdim, timedim),
-	dim      = list(londim, latdim),
+	dim      = list(londim, latdim, timedim),
 	missval  = -32767,
 	longname = "counts_of_total_flashes",
 	prec     = "short",
@@ -146,7 +146,7 @@ var_def <- ncvar_def(
 )
 
 var_nc <- nc_create(filename = ofile_nc, var_def)
-ncvar_put(var_nc, var_def, flash_dat)
+ncvar_put(nc = var_nc, varid = var_def, vals = flash_dat)
 nc_close(var_nc)
 
 message("-------------------------")
