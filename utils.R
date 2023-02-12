@@ -1,15 +1,15 @@
 #rm(list = ls())
 
-library("arrow")
+library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
-library("lubridate")
-library("sf")
-library("colorspace")
-library("ggpubr")
-library("lwgeom")
-library("svglite")
-library("units")
-library("DeLuciatoR") # get_dims
+#library("lubridate")
+library("sf") # st_area
+library("colorspace") # hcl colors
+library("ggpubr") # "annotate_figure" "ggarrange" "text_grob"
+#library("lwgeom")
+library("svglite") # saving plots in svg
+library("units") # for calc_area
+#library("DeLuciatoR") # get_dims
 
 # ptd       ... path to data
 # ptp       ... path to plots
@@ -50,8 +50,6 @@ plot_map <- function(ptd, ptp, leadtime,
   x <- read_parquet(ptm)
   x <- rename(x, ecmwf = litota6, aldis = flash)
 
-  #x <- subset(x, x$year == year)
-  
   
   ## Aggregate over specified time period  
   if (any(season<=4 & season>=1)) {
@@ -84,11 +82,12 @@ plot_map <- function(ptd, ptp, leadtime,
     stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
   }
   
-  
+  color_bg <- "#FFFFFF" # "grey50"
+  color_grid <- "grey50"
   
   
   # Load in area file or calculate it
-  #xx <- calc_area(xx) # 0.27 secs
+  #xx$area <- calc_area(xx) # 0.27 secs
   xx$area <- as.numeric(readRDS(file = file.path(ptd, "area.rds"))$area) # 0.0013 secs
   
   #ratio <- (max(x$latitude)-min(x$latitude))/(max(x$longitude)-min(x$longitude))
@@ -102,7 +101,8 @@ plot_map <- function(ptd, ptp, leadtime,
   # Conversion
   xx$aldis <- xx$aldis/xx$area*4*conv # *4 from "per 6 hours" to "per day"
   xx$ecmwf <- xx$ecmwf*conv
-  xx$diff <- (xx$ecmwf-xx$aldis)^2 # (ecmwf-aldis)^2 # (xx$ecmwf-xx$aldis)^2*conv
+  xx$diff <- (xx$ecmwf-xx$aldis) #xx$diff <- (xx$ecmwf-xx$aldis)^2 # (xx$ecmwf-xx$aldis)^2*conv
+  
   
   #quant <- quant  # seq(0, 1, 0.25)
   Abreaks <- as.numeric(quantile(xx$aldis, probs = quant))#*conv
@@ -127,6 +127,10 @@ plot_map <- function(ptd, ptp, leadtime,
   
   ## Plot the aggregated data xx in specified plottypes
   #if (plottype == "both") {
+  #if (is.null(plottype)) {
+  #if ( all( !grepl("ae", plttype), !grepl("diff", plttype)) ) {stop("Only 'ae', 'diff' or 'ae diff' for plttype")}
+  #if (grepl("ae", plttype)) {} if (grepl("diff", plttype)) {}
+  
   A <- ggplot(data = xx) + # size = 3
     geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis), colour = "grey50", size = sep) + # /area*4*conv
     binned_scale(aesthetics = "fill",
@@ -197,40 +201,38 @@ plot_map <- function(ptd, ptp, leadtime,
     ratio_diff <- 1*ratio1plt
     width_diff <- height*ratio_diff
     
+    save_plot(AE_diff, ptp_diff, width_diff, height, saveas = saveas, bg = color_bg)
+    plot_list <- list(AE = AE, AE_diff = AE_diff)
+    
   } else {
     stop("plottype can be either 'NULL' or '+diff'")
   }
-  
-  
   
   #asd <- data.frame(longitude = xx$longitude, latitude = xx$latitude)
   ##asd2 <- st_sf(asd)
   #asd2 <- st_as_sf(asd, coords = c("longitude", "latitude"), )
   #asd3 <- st_geod_area(asd2)
-
-  save_plot(AE, ptp, width, height, saveas = saveas, bg = "grey50")
-  save_plot(AE_diff, ptp_diff, width_diff, height, saveas = saveas, bg = "grey50")
   
-  plot_list <- list(AE = AE, AE_diff = AE_diff)#, time_load, time_if, time_plot, time_save)
+  #plot_list <- list(AE = AE, AE_diff = AE_diff)#, time_load, time_if, time_plot, time_save)
   return(plot_list)
 }
 
 
 
 
-save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = "grey50") {
+save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) {
   ## Save AE plot in various data types
   respng <- 150
   
   if (saveas=="svg") {
-    #ggsave(substr(ptp, 26, nchar(ptp)), plot = AE, device = "svg", path = substr(ptp, 1, 25), bg = "grey50", width = 20, height = 10*ratio)#, scale = ratio)
+    #ggsave(substr(ptp, 26, nchar(ptp)), plot = AE, device = "svg", path = substr(ptp, 1, 25), bg = color_bg, width = 20, height = 10*ratio)#, scale = ratio)
     
     #svglite not faster than svg but half the space for plots
     svglite(ptp, bg = bg, width = width, height = height)
     print(AE)
     dev.off()
     
-    #svg(ptp, bg = "grey50", width = 20, height = 10*ratio)
+    #svg(ptp, bg = color_bg, width = 20, height = 10*ratio)
     #print(AE)
     #dev.off()
     
