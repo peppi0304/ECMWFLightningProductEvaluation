@@ -35,7 +35,8 @@ for l in leadtimes:
     else:
       EF.append(os.path.join(args.filepath, 'data', 'ECMWF', 'lightning_litota6_{}_{}.nc'.format(i,l)))
 
-  AF = os.path.join(args.filepath, 'data', 'ALDIS', '*.nc')
+  AF = os.path.join(args.filepath, 'data', 'ALDIS', 'ic_ctg', '*.nc')
+  
   OF = os.path.join(args.filepath,'data', 'MERGED', 'EC_ALD_{}_{}_+{:02d}.parquet'.format(args.yearstart, args.yearend, l))
 
   # Open datasets
