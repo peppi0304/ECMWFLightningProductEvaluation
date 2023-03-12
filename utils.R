@@ -27,7 +27,9 @@ plot_map <- function(ptd, ptp, leadtime,
                      yearrng = range(2019,2021),
                      year = yearrng,
                      col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5]), 
-                     col_diff = c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
+                     col_diff = diverging_hcl(7, palette = "Tropic"), #c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
+                     #breaks = c(0.15, 0.5, 0.7),
+                     #breaks_diff = c(),
                      quant = c(0, .4, .6, .8, .9, 1), # quant = c(0, .3, .5, .7, .9, 1) c(.3, .5, .7, .9)
                      title = "Lightning",
                      plottype = NULL,
@@ -108,7 +110,23 @@ plot_map <- function(ptd, ptp, leadtime,
   Abreaks <- as.numeric(quantile(xx$aldis, probs = quant))#*conv
   Ebreaks <- as.numeric(quantile(xx$ecmwf, probs = quant))#*conv
   
-  Dbreaks <- round(as.numeric(quantile(xx$diff, probs = quant)), 7)
+  AEbreaks <- as.numeric(quantile(c(xx$ecmwf,xx$aldis), probs = quant))
+  Abreaks <- AEbreaks
+  Ebreaks <- AEbreaks
+  
+  Diff_positives <- xx$diff[xx$diff >0]
+  Diff_negatives <- xx$diff[xx$diff <0]
+  
+  #cat(length(Diff_positives), "\n")
+  #cat(length(Diff_negatives), "\n")
+  
+  probs <- c(0.25, 0.5, 0.75, 1)
+  #Dbreaks <- as.numeric(c(quantile(Diff_negatives, probs = probs), quantile(Diff_positives, probs = probs)))
+  Dbreaks <- as.numeric(quantile(abs(xx$diff), probs = probs))
+  Dbreaks <- c(-rev(Dbreaks), Dbreaks)
+  #cat(Dbreaks, "\n")
+  
+  #Dbreaks <- round(as.numeric(quantile(xx$diff, probs = quant)), 7)
   
   #Amax <- ceiling(max(xx$aldis*10))/10 # ceiling(max(xx$aldis*conv*10)/10)
   #Emax <- ceiling(max(xx$ecmwf*10))/10 # ceiling(max(xx$ecmwf*conv*10)/10)
@@ -130,7 +148,7 @@ plot_map <- function(ptd, ptp, leadtime,
   #if (is.null(plottype)) {
   #if ( all( !grepl("ae", plttype), !grepl("diff", plttype)) ) {stop("Only 'ae', 'diff' or 'ae diff' for plttype")}
   #if (grepl("ae", plttype)) {} if (grepl("diff", plttype)) {}
-  
+
   A <- ggplot(data = xx) + # size = 3
     geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis), colour = "grey50", size = sep) + # /area*4*conv
     binned_scale(aesthetics = "fill",
@@ -139,7 +157,8 @@ plot_map <- function(ptd, ptp, leadtime,
                  breaks = Abreaks[-c(1,length(Abreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
                  limits = c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[length(Abreaks)]*10)/10), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
                  show.limits = TRUE, 
-                 guide = "colorsteps") +
+                 guide = "colorsteps",
+                 labels = ~ round(.x, 3)) +
     geom_sf(data = eu, fill = NA) +
     geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
     labs(fill = legend_title) +
@@ -169,14 +188,19 @@ plot_map <- function(ptd, ptp, leadtime,
                   labels = c("ALDIS", "ECMWF"),
                   nrow = 1, ncol = 2) #, common.legend = TRUE,legend="bottom")
   AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = 14))
-
+  
   #ratio1plt <- 10/7.10
   ratio <- 2*ratio1plt
   width <- height*ratio
-
-    
-    
-  if (plottype == "+diff") {
+  
+  save_plot(AE, ptp, width, height, saveas = saveas, bg = color_bg)
+  
+  
+  if (is.null(plottype)) {
+    plot_list <- list(AE = AE)
+  }
+  
+  else if (plottype == "+diff") {
     AE_diff <- ggplot(data = xx) + # size = 3
       geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = diff), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
@@ -185,7 +209,8 @@ plot_map <- function(ptd, ptp, leadtime,
                    breaks = Dbreaks[-c(1,length(Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
                    limits = c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[length(Dbreaks)]*10)/10), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10), # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
                    show.limits = TRUE, 
-                   guide = "colorsteps") +
+                   guide = "colorsteps",
+                   labels = ~ round(.x, 3)) +
       geom_sf(data = eu, fill = NA) +
       geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude), min(x$longitude), max(x$longitude)), y = c(min(x$latitude), max(x$latitude), max(x$latitude), min(x$latitude))), aes(x = x, y = y), size = 1, shape = 4) +
       labs(fill = legend_title) +
@@ -194,7 +219,7 @@ plot_map <- function(ptd, ptp, leadtime,
       xlim(min(x$longitude), max(x$longitude)) +
       ylim(min(x$latitude), max(x$latitude))
     
-    AE_diff <- annotate_figure(AE_diff, top = text_grob(paste(title, "squared difference ALDIS ECMWF"), color = "black", face = "bold", size = 14))
+    AE_diff <- annotate_figure(AE_diff, top = text_grob(paste(title, "difference ECMWF - ALDIS"), color = "black", face = "bold", size = 14))
     
     ptp_diff <- paste(substr(ptp, 1, nchar(ptp)-4), "_diff", ".svg", sep = "")
     
