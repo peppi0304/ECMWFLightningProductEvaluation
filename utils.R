@@ -26,7 +26,7 @@ plot_map <- function(ptd, ptp, leadtime,
                      month = NULL,
                      yearrng = range(2019,2022),
                      year = yearrng,
-                     col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5]), 
+                     col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5], "#900C3F"), 
                      col_diff = diverging_hcl(7, palette = "Tropic"), #c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
                      title = "Lightning",
                      saveas = "svgpng") { 
@@ -63,18 +63,30 @@ plot_map <- function(ptd, ptp, leadtime,
   color_bg <- "#FFFFFF" # "grey50"
   color_grid <- "grey50"
   
+  quants <- quantile(xdata[[1]]$xx$aldis, probs = c(0.25, 0.5, 0.75, 1))
+  
+  breaks <- seq(-0.5, 5.5, 1)
+  
+  xdata[[1]]$xx <- xdata[[1]]$xx %>%
+    mutate(aldis_quant = case_when(aldis == 0 ~ 0,
+                                   aldis > 0 & aldis <= quants[1] ~ 1,
+                                   aldis > quants[1] & aldis <= quants[2] ~ 2,
+                                   aldis > quants[2] & aldis <= quants[3] ~ 3,
+                                   aldis > quants[3] & aldis <= quants[4] ~ 4,
+                                   aldis > quants[4] ~ 5))
   
   
   A <- ggplot(data = xdata[[1]]$xx) + # size = 3
-    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis), colour = "grey50", size = sep) + # /area*4*conv
+    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis_quant), colour = "grey50", size = sep) + # /area*4*conv
     binned_scale(aesthetics = "fill",
                  scale_name = "stepsn", 
                  palette = function(x) col,
-                 breaks = xdata[[1]]$breaks$AEbreaks[-c(1,length(xdata[[1]]$breaks$AEbreaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
-                 limits = c(xdata[[1]]$breaks$AEbreaks[1], xdata[[1]]$breaks$AEbreaks[length(xdata[[1]]$breaks$AEbreaks)]), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
-                 show.limits = TRUE, 
+                 breaks = breaks[-c(1,length(breaks))], # Abreaks[-c(1,length(Abreaks))]  # Abreaks
+                 limits = c(breaks[1], breaks[length(breaks)]), # c(floor(Abreaks[1]*10)/10, ceiling(Abreaks[1]*10)/10), # Abreaks[c(1,length(Abreaks))] # c(Amin, Amax)
+                 show.limits = FALSE, 
                  guide = "colorsteps",
-                 labels = ~ round(.x, rnd)) +
+                 labels = as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
+                 ) + 
     geom_sf(data = eu, fill = NA) +
     geom_point(data = data.frame(x = c(min(xdata[[1]]$xx$longitude), max(xdata[[1]]$xx$longitude),
                                        min(xdata[[1]]$xx$longitude), max(xdata[[1]]$xx$longitude)),
@@ -90,16 +102,25 @@ plot_map <- function(ptd, ptp, leadtime,
   E_all <- list()
   
   for (i in seq(1,3,1)) {
+    
+    xdata[[i]]$xx <- xdata[[i]]$xx %>%
+      mutate(ecmwf_quant = case_when(ecmwf == 0 ~ 0,
+                                     ecmwf > 0 & ecmwf <= quants[1] ~ 1,
+                                     ecmwf > quants[1] & ecmwf <= quants[2] ~ 2,
+                                     ecmwf > quants[2] & ecmwf <= quants[3] ~ 3,
+                                     ecmwf > quants[3] & ecmwf <= quants[4] ~ 4,
+                                     ecmwf > quants[4] ~ 5))
+    
     E <- ggplot(data = xdata[[i]]$xx) + # size = 3
       geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf), colour = "grey50", size = sep) + # *conv
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
-                   breaks = xdata[[i]]$breaks$AEbreaks[-c(1,length(xdata[[i]]$breaks$AEbreaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
-                   limits = c(xdata[[i]]$breaks$AEbreaks[1], xdata[[i]]$breaks$AEbreaks[length(xdata[[i]]$breaks$AEbreaks)]), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10), # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
-                   show.limits = TRUE, 
+                   breaks = breaks[-c(1,length(breaks))], # Ebreaks[-c(1,length(Ebreaks))] # Ebreaks
+                   limits = c(breaks[1], breaks[length(breaks)]), #c(floor(Ebreaks[1]*10)/10, ceiling(Ebreaks[1]*10)/10), # Ebreaks[c(1,length(Ebreaks))] # c(Emin, Emax)
+                   show.limits = FALSE, 
                    guide = "colorsteps",
-                   labels = ~ round(.x, rnd)) +
+                   labels = as.character(round(c(0,quants), digits = rnd))) +
       geom_sf(data = eu, fill = NA) +
       geom_point(data = data.frame(x = c(min(xdata[[i]]$xx$longitude), max(xdata[[i]]$xx$longitude),
                                          min(xdata[[i]]$xx$longitude), max(xdata[[i]]$xx$longitude)),
@@ -208,20 +229,22 @@ aggregate_data <- function(ptp, ptm, leadtime, season, month, year, title, col, 
   }
   
   
-  conv <- 100 # convert to 100 km^-2
-  
   
   # Conversion
+  conv <- 100 # convert to 100 km^-2
   xx$aldis <- xx$aldis/area*4*conv # *4 from "per 6 hours" to "per day"
   xx$ecmwf <- xx$ecmwf*conv
   xx$diff <- (xx$ecmwf-xx$aldis) #xx$diff <- (xx$ecmwf-xx$aldis)^2 # (xx$ecmwf-xx$aldis)^2*conv
   
+  quant <- c(0.25, 0.5, 0.75, 1)
+  AEbreaks <- as.numeric(quantile(xx$aldis, probs = quant))
+  
   col_length <- length(col_diff)+1
-  break_diff <- seq(max(abs(xx$diff))/(col_length/2), max(abs(xx$diff)), max(abs(xx$diff))/(col_length/2))
+  diff_break <- seq(max(abs(xx$diff))/(col_length/2), max(abs(xx$diff)), max(abs(xx$diff))/(col_length/2))
   
   breaks <- list(AEbreaks = seq(0, max(c(xx$ecmwf,xx$aldis)),
                                 max(c(xx$ecmwf,xx$aldis))/length(col)),
-                 Dbreaks = c(-rev(break_diff), break_diff))
+                 Dbreaks = c(-rev(diff_break), diff_break))
   
   return(list(xx = xx, title = title, ptp = ptp, breaks = breaks))
 }
