@@ -1,4 +1,4 @@
-rm(list = ls())
+#rm(list = ls())
 
 library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
@@ -24,7 +24,7 @@ library("units") # for calc_area
 plot_map <- function(ptd, ptp, leadtime,
                      season = NULL,
                      month = NULL,
-                     yearrng = range(2019,2022),
+                     yearrng = range(2018,2022),
                      year = yearrng,
                      col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5], "#900C3F"), 
                      col_diff = diverging_hcl(7, palette = "Tropic"), #c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
@@ -43,6 +43,8 @@ plot_map <- function(ptd, ptp, leadtime,
   eu <- st_read(eu, quiet = TRUE)
   eu <- st_geometry(eu)
   
+  #eu[[13]][[1]][[1]] <- matrix(c(  12,14,14,12,12,   46,46,47,47,46),ncol = 2)+0.01
+  
   area <- as.numeric(readRDS(file = file.path(ptd, "area.rds"))$area) # 0.0013 secs
   
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
@@ -52,11 +54,28 @@ plot_map <- function(ptd, ptp, leadtime,
   cat(year)
   
   xdata <- list()
-  for (leadtim in seq(leadtime,72,24)) {
+  for (leadtim in seq(6,72,6)) { # seq(leadtime,72,24)
     ptm <- file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d_+%02d.parquet", yearrng[1], yearrng[2], leadtim))
     
     xdata[[length(xdata)+1]] <- aggregate_data(ptp, ptm, leadtime, season, month, year, title, col, col_diff, area)
   }
+  
+  a <- c(sum(xdata[[1]]$xx$aldis), sum(xdata[[2]]$xx$aldis), sum(xdata[[3]]$xx$aldis), sum(xdata[[4]]$xx$aldis))
+  e0 <- c(sum(xdata[[1]]$xx$ecmwf), sum(xdata[[2]]$xx$ecmwf), sum(xdata[[3]]$xx$ecmwf), sum(xdata[[4]]$xx$ecmwf))
+  e1 <- c(sum(xdata[[5]]$xx$ecmwf), sum(xdata[[6]]$xx$ecmwf), sum(xdata[[7]]$xx$ecmwf), sum(xdata[[8]]$xx$ecmwf))
+  e2 <- c(sum(xdata[[9]]$xx$ecmwf), sum(xdata[[10]]$xx$ecmwf), sum(xdata[[11]]$xx$ecmwf), sum(xdata[[12]]$xx$ecmwf))
+
+  histo_df <- data.frame(x = rep(c("0 to 6","6 to 12","12 to 18","18 to 24"), 4), y = c(a, e0, e1, e2), y_lab = rep(c("a","e0","e1","e2"), each = 4))
+  
+  Histo <- ggplot(data = histo_df, aes(x = fct_inorder(x), y = y, group = y_lab)) +
+    geom_point(aes(color = y_lab)) +
+    geom_line(aes(color = y_lab)) #+
+    #scale_color_manual(values = c("black", sequential_hcl(4, palette = "BluGrn", power = 0.6, rev = TRUE)[2:4]))
+    #geom_blank() + 
+    #geom_line() +
+    #geom_point() +
+    #geom_bar()
+    
   
   sep <- .03
   rnd <- 2
@@ -101,7 +120,7 @@ plot_map <- function(ptd, ptp, leadtime,
 
   E_all <- list()
   
-  for (i in seq(1,3,1)) {
+  for (i in seq(leadtime/6,72/6,24/6)) {
     
     xdata[[i]]$xx <- xdata[[i]]$xx %>%
       mutate(ecmwf_quant = case_when(ecmwf == 0 ~ 0,
@@ -156,8 +175,11 @@ plot_map <- function(ptd, ptp, leadtime,
   }
   
 
+  TR <- ggarrange(Hist,Histo,
+                 labels = c("Histo", "Histo"),
+                 nrow = 1, ncol = 2)
   
-  AE <- ggarrange(A, "",
+  AE <- ggarrange(A, TR,
                   E_all[[1]]$E, E_all[[1]]$E_diff,
                   E_all[[2]]$E, E_all[[2]]$E_diff,
                   E_all[[3]]$E, E_all[[3]]$E_diff,
