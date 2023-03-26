@@ -10,6 +10,8 @@ library("ggpubr") # "annotate_figure" "ggarrange" "text_grob"
 library("svglite") # saving plots in svg
 library("units") # for calc_area
 #library("DeLuciatoR") # get_dims
+library("gridGraphics") # Load base R plot into ggarange
+library("autoimage")
 
 # ptd       ... path to data
 # ptp       ... path to plots
@@ -26,8 +28,9 @@ plot_map <- function(ptd, ptp, leadtime,
                      month = NULL,
                      yearrng = range(2018,2022),
                      year = yearrng,
-                     col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5], "#900C3F"), 
-                     col_diff = diverging_hcl(7, palette = "Tropic"), #c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
+                     col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
+                             sequential_hcl(3, palette = "Greens 2", power = 1, rev = TRUE)[2:3]), 
+                     col_diff = divergingx_hcl(10, palette = "PiYG", rev = FALSE),# PiYG #c("#FFFFFF", sequential_hcl(5, palette = "Peach", power = 0.6, rev = TRUE)[2:5]), 
                      title = "Lightning",
                      saveas = "svgpng") { 
   
@@ -49,9 +52,79 @@ plot_map <- function(ptd, ptp, leadtime,
   
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
   
-  year <- yearrng
+  #year <- yearrng
   cat(yearrng)
   cat(year)
+  
+  df <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d.rds", yearrng[1], yearrng[2])))
+  
+  #df_agg <- aggregate_data(ptp, ptm, leadtime, season, month, year, title, col, col_diff, area, df)
+  
+  df <- df %>%
+    mutate(season = case_when(month <=2 | month == 12 ~ 1,
+                              month >2 & month <= 5 ~ 2,
+                              month >5 & month <= 8 ~ 3,
+                              month >8 & month <= 11 ~ 4))
+  #season <-3
+  sums <- c(
+  sum(df[df$season %in% 1,7] + df[df$season %in% 1,7+4] + df[df$season %in% 1,7+8]),
+  sum(df[df$season %in% 1,8] + df[df$season %in% 1,8+4] + df[df$season %in% 1,8+8]),
+  sum(df[df$season %in% 1,9] + df[df$season %in% 1,9+4] + df[df$season %in% 1,9+8]),
+  sum(df[df$season %in% 1,10] + df[df$season %in% 1,10+4] + df[df$season %in% 1,10+8]),
+  
+  sum(df[df$season %in% 2,7] + df[df$season %in% 2,7+4] + df[df$season %in% 2,7+8]),
+  sum(df[df$season %in% 2,8] + df[df$season %in% 2,8+4] + df[df$season %in% 2,8+8]),
+  sum(df[df$season %in% 2,9] + df[df$season %in% 2,9+4] + df[df$season %in% 2,9+8]),
+  sum(df[df$season %in% 2,10] + df[df$season %in% 2,10+4] + df[df$season %in% 2,10+8]),
+  
+  sum(df[df$season %in% 3,7] + df[df$season %in% 3,7+4] + df[df$season %in% 3,7+8]),
+  sum(df[df$season %in% 3,8] + df[df$season %in% 3,8+4] + df[df$season %in% 3,8+8]),
+  sum(df[df$season %in% 3,9] + df[df$season %in% 3,9+4] + df[df$season %in% 3,9+8]),
+  sum(df[df$season %in% 3,10] + df[df$season %in% 3,10+4] + df[df$season %in% 3,10+8]),
+  
+  sum(df[df$season %in% 4,7] + df[df$season %in% 4,7+4] + df[df$season %in% 4,7+8]),
+  sum(df[df$season %in% 4,8] + df[df$season %in% 4,8+4] + df[df$season %in% 4,8+8]),
+  sum(df[df$season %in% 4,9] + df[df$season %in% 4,9+4] + df[df$season %in% 4,9+8]),
+  sum(df[df$season %in% 4,10] + df[df$season %in% 4,10+4] + df[df$season %in% 4,10+8])
+  
+  )
+  
+  quants_sums <- quantile(sums, probs = seq(0,1,0.1))
+  
+  col_hovm_seq <- sequential_hcl(10, "Grays", rev = TRUE)
+  col_hovm <- rep(NA, 16)
+   
+  col_hovm[which(sums>=quants_sums[1] & sums<=quants_sums[2])]=col_hovm_seq[1]
+  col_hovm[which(sums>quants_sums[2] & sums<=quants_sums[3])]=col_hovm_seq[2]
+  col_hovm[which(sums>quants_sums[3] & sums<=quants_sums[4])]=col_hovm_seq[3]
+  col_hovm[which(sums>quants_sums[4] & sums<=quants_sums[5])]=col_hovm_seq[4]
+  col_hovm[which(sums>quants_sums[5] & sums<=quants_sums[6])]=col_hovm_seq[5]
+  col_hovm[which(sums>quants_sums[6] & sums<=quants_sums[7])]=col_hovm_seq[6]
+  col_hovm[which(sums>quants_sums[7] & sums<=quants_sums[8])]=col_hovm_seq[7]
+  col_hovm[which(sums>quants_sums[8] & sums<=quants_sums[9])]=col_hovm_seq[8]
+  col_hovm[which(sums>quants_sums[9] & sums<=quants_sums[10])]=col_hovm_seq[9]
+  col_hovm[which(sums>quants_sums[10] & sums<=quants_sums[11])]=col_hovm_seq[10]
+  
+  xmin <- rep(c(0, 1, 2, 3), each = 4)
+  xmax <- rep(c(1, 2, 3, 4), each = 4)
+  ymin <- rep(c(0, 6, 12, 18), times = 4)
+  ymax <- rep(c(6, 12, 18, 24), times = 4)
+  
+  plot(c(0, 4), c(0, 24), type= "n", xlab = "", ylab = "")
+  rect(xmin, ymin, xmax, ymax, density = -1, col = col_hovm)# rep(sequential_hcl(4, "Grays"), 4)) "Green"
+  
+  
+  #legend.scale( c(quants_sums[1],quants_sums[2]),
+  #              breaks = quants_sums,
+  #              axis.args = list( las = 2),
+  #              # ,floor(max(vmat, na.rm = TRUE)*100)/100)
+  #              col = col_hovm_seq, horizontal = FALSE)
+  
+  Hovm <- recordPlot()
+  plot.new()
+  
+
+  
   
   xdata <- list()
   for (leadtim in seq(6,72,6)) { # seq(leadtime,72,24)
@@ -59,6 +132,7 @@ plot_map <- function(ptd, ptp, leadtime,
     
     xdata[[length(xdata)+1]] <- aggregate_data(ptp, ptm, leadtime, season, month, year, title, col, col_diff, area)
   }
+  
   
   a <- c(sum(xdata[[1]]$xx$aldis), sum(xdata[[2]]$xx$aldis), sum(xdata[[3]]$xx$aldis), sum(xdata[[4]]$xx$aldis))
   e0 <- c(sum(xdata[[1]]$xx$ecmwf), sum(xdata[[2]]$xx$ecmwf), sum(xdata[[3]]$xx$ecmwf), sum(xdata[[4]]$xx$ecmwf))
@@ -82,17 +156,27 @@ plot_map <- function(ptd, ptp, leadtime,
   color_bg <- "#FFFFFF" # "grey50"
   color_grid <- "grey50"
   
+  
+  quants_diff <- quantile(c(xdata[[leadtime/6]]$xx$diff,
+                            xdata[[leadtime/6 + 4]]$xx$diff,
+                            xdata[[leadtime/6 + 8]]$xx$diff),
+                          probs = seq(0,1,0.1))
+  
   quants <- quantile(xdata[[1]]$xx$aldis, probs = c(0.25, 0.5, 0.75, 1))
+  quants[5] <- quants[4]+(quants[4]-quants[3])
+  #quants[6] <- quants[4]+2*(quants[4]-quants[3])
   
-  breaks <- seq(-0.5, 5.5, 1)
-  
+  breaks <- seq(-0.5, 6.5, 1)
+  breaks_diff <- seq(-0.5, 9.5, 1)
+  cat(quants_diff)
   xdata[[1]]$xx <- xdata[[1]]$xx %>%
     mutate(aldis_quant = case_when(aldis == 0 ~ 0,
                                    aldis > 0 & aldis <= quants[1] ~ 1,
                                    aldis > quants[1] & aldis <= quants[2] ~ 2,
                                    aldis > quants[2] & aldis <= quants[3] ~ 3,
                                    aldis > quants[3] & aldis <= quants[4] ~ 4,
-                                   aldis > quants[4] ~ 5))
+                                   aldis > quants[4] & aldis <= quants[5] ~ 5,
+                                   aldis > quants[5] ~ 6))
   
   
   A <- ggplot(data = xdata[[1]]$xx) + # size = 3
@@ -128,10 +212,20 @@ plot_map <- function(ptd, ptp, leadtime,
                                      ecmwf > quants[1] & ecmwf <= quants[2] ~ 2,
                                      ecmwf > quants[2] & ecmwf <= quants[3] ~ 3,
                                      ecmwf > quants[3] & ecmwf <= quants[4] ~ 4,
-                                     ecmwf > quants[4] ~ 5))
+                                     ecmwf > quants[4] ~ 5),
+             ecmwf_aldis_diff_quant = case_when(diff > quants_diff[1] & diff <= quants_diff[2] ~ 0,
+                                                diff > quants_diff[2] & diff <= quants_diff[3] ~ 1,
+                                                diff > quants_diff[3] & diff <= quants_diff[4] ~ 2,
+                                                diff > quants_diff[4] & diff <= quants_diff[5] ~ 3,
+                                                diff > quants_diff[5] & diff <= quants_diff[6] ~ 4,
+                                                diff > quants_diff[6] & diff <= quants_diff[7] ~ 5,
+                                                diff > quants_diff[7] & diff <= quants_diff[8] ~ 6,
+                                                diff > quants_diff[8] & diff <= quants_diff[9] ~ 7,
+                                                diff > quants_diff[9] & diff <= quants_diff[10] ~ 8,
+                                                diff > quants_diff[10] & diff <= quants_diff[11] ~ 9))
     
     E <- ggplot(data = xdata[[i]]$xx) + # size = 3
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf), colour = "grey50", size = sep) + # *conv
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf_quant), colour = "grey50", size = sep) + # *conv
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
@@ -151,15 +245,15 @@ plot_map <- function(ptd, ptp, leadtime,
       ylim(min(xdata[[i]]$xx$latitude), max(xdata[[i]]$xx$latitude))
     
     E_diff <- ggplot(data = xdata[[i]]$xx) + # size = 3
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = diff), colour = "grey50", size = sep) +
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = ecmwf_aldis_diff_quant), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
-                   breaks = xdata[[i]]$breaks$Dbreaks[-c(1,length(xdata[[i]]$breaks$Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
-                   limits = c(xdata[[i]]$breaks$Dbreaks[1], xdata[[i]]$breaks$Dbreaks[length(xdata[[1]]$breaks$Dbreaks)]), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10), # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
-                   show.limits = TRUE, 
+                   breaks = breaks_diff[-c(1,length(breaks_diff))], #xdata[[i]]$breaks$Dbreaks[-c(1,length(xdata[[i]]$breaks$Dbreaks))], # Dbreaks[-c(1,length(Dbreaks))] # Dbreaks
+                   limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]), #c(xdata[[i]]$breaks$Dbreaks[1], xdata[[i]]$breaks$Dbreaks[length(xdata[[1]]$breaks$Dbreaks)]), #c(floor(Dbreaks[1]*10)/10, ceiling(Dbreaks[1]*10)/10), # Dbreaks[c(1,length(Dbreaks))] # c(Dmin, Dmax)
+                   show.limits = FALSE, 
                    guide = "colorsteps",
-                   labels = ~ round(.x, rnd)) +
+                   labels = as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))) +
       geom_sf(data = eu, fill = NA) +
       geom_point(data = data.frame(x = c(min(xdata[[i]]$xx$longitude), max(xdata[[i]]$xx$longitude),
                                          min(xdata[[i]]$xx$longitude), max(xdata[[i]]$xx$longitude)),
@@ -175,8 +269,8 @@ plot_map <- function(ptd, ptp, leadtime,
   }
   
 
-  TR <- ggarrange(Hist,Histo,
-                 labels = c("Histo", "Histo"),
+  TR <- ggarrange(Histo, Hovm,
+                 labels = c("Histo", "Hovmoeller"),
                  nrow = 1, ncol = 2)
   
   AE <- ggarrange(A, TR,
@@ -215,9 +309,51 @@ plot_map <- function(ptd, ptp, leadtime,
 
 
 
-aggregate_data <- function(ptp, ptm, leadtime, season, month, year, title, col, col_diff, area) {
+
+
+
+combine_leadtimes <- function(ptd, yearrng) {
+  all_leadtimes <- seq(6, 72, 6)
+  ptm <- c()
+  x <- list()
+  for (leadtim in all_leadtimes) {
+    ptm <- file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d_+%02d.parquet", yearrng[1], yearrng[2], leadtim))
+    x[[length(x)+1]] <- read_parquet(ptm)
+  }
+  
+
+  df <- data.frame(latitude = x[[1]]$latitude, 
+                   time = x[[1]]$time, 
+                   longitude = x[[1]]$longitude, 
+                   aldis = x[[1]]$flash, 
+                   month = x[[1]]$month, 
+                   year = x[[1]]$year)
+  
+  for (i in all_leadtimes/6) {
+    df[[length(df)+1]] <- x[[i]]$litota6
+  }
+  
+  
+  rm(x)
+  gc()
+  
+  saveRDS(df, file = file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d.rds", yearrng[1], yearrng[2])))
+  #name <- c(as.character(all_leadtimes))
+  #datafr <- data.frame()
+  #df <- append(df, x[[1]]$litota6)
+}
+
+
+
+
+
+
+aggregate_data <- function(ptp, ptm, leadtime, season, month, year, title, col, col_diff, area, df) {
+  #ptm <- file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d_+%02d.parquet", yearrng[1], yearrng[2], 6))
   x <- read_parquet(ptm)
   x <- rename(x, ecmwf = litota6, aldis = flash)
+  
+  #x <- df
   
   ## Aggregate over specified time period  
   if (any(season<=4 & season>=1)) {
@@ -225,7 +361,7 @@ aggregate_data <- function(ptp, ptm, leadtime, season, month, year, title, col, 
       mutate(season = case_when(month <=2 | month == 12 ~ 1,
                                 month >2 & month <= 5 ~ 2,
                                 month >5 & month <= 8 ~ 3,
-                                month >8 & month <= 11 ~ 4))
+                                month >8 & month <= 11 ~ 4))# aldis, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18
     xx <- aggregate(cbind(ecmwf, aldis) ~ latitude + longitude + season, data = x[x$season %in% season, ], FUN = mean) # subset(xx, xx$season==season)
     
     ptp_title <- ptp_title_maker(ptp, title, year, leadtime, season = season)
@@ -251,9 +387,19 @@ aggregate_data <- function(ptp, ptm, leadtime, season, month, year, title, col, 
   }
   
   
+  # New Conversion
+  #conv <- 100 # convert to 100 km^-2
+  #xx <- xx %>%  mutate(across(c(V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18), function(x) x*conv))
+  
+  #xx$aldis <- xx$aldis/area*4*conv # *4 from "per 6 hours" to "per day"
+  
+  #for (i in seq(4,15,1)) {
+  #  xx[,i+12] <- xx[,i] - xx[,3]
+  #}
   
   # Conversion
   conv <- 100 # convert to 100 km^-2
+  
   xx$aldis <- xx$aldis/area*4*conv # *4 from "per 6 hours" to "per day"
   xx$ecmwf <- xx$ecmwf*conv
   xx$diff <- (xx$ecmwf-xx$aldis) #xx$diff <- (xx$ecmwf-xx$aldis)^2 # (xx$ecmwf-xx$aldis)^2*conv
