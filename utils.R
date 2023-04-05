@@ -26,7 +26,7 @@ Sys.setenv("TZ" = "UTC")
 #col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
 #        sequential_hcl(3, palette = "Greens 2", power = 1, rev = TRUE)[2:3])
 #col_diff = divergingx_hcl(17, palette = "PiYG", rev = FALSE)
-#saveas = "svgpng"
+#saveas = "png"
 
 # ptd       ... path to data
 # ptp       ... path to plots
@@ -267,7 +267,15 @@ plot_map <- function(ptd, ptp, leadtime,
 # Additionally plots Hovmoeller for aldis data
 plot_histo_hovm <- function(ptd, ptp, leadtime) {
   
-  df <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime)))
+  
+  fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
+  if (file.exists(fp)) {
+    df <- readRDS(fp)
+  } else if (!file.exists(fp)) {
+    df <- combine_leadtimes(ptd, leadtime, output = TRUE)
+  }
+  
+  
   
   
   #df <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d.rds", yearrng[1], yearrng[2])))
@@ -405,16 +413,40 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
                               month >2 & month <= 5 ~ 2,
                               month >5 & month <= 8 ~ 3,
                               month >8 & month <= 11 ~ 4))
+
   
+  
+  conv <- 100
   
   i_string <- paste0("E", sprintf("%02d", all_leadtimes))
   
   for (i in seq(1, length(all_leadtimes), 1)) {
-    df[[i_string[i]]] <- x[[i]]$litota6
+    df[[i_string[i]]] <- x[[i]]$litota6*conv
   }
   
   rm(x)
   gc()
+  
+  
+  
+  if (file.exists(file.path(ptd, "area_df.rds"))) {
+    area_df <- readRDS(file.path(ptd, "area_df.rds"))
+  } else if (!file.exists(file.path(ptd, "area_df.rds"))) {
+    area_df <- calc_area_loop(df, ptd)
+  }
+  
+  
+  if ((all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
+    area_loop <- area_df$area_loop
+
+  } else if (!(all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
+    print("Area needs to be calculated first")
+    area_df <- calc_area_loop(df, ptd)
+    
+  }
+
+  
+  df$aldis <- df$aldis/area_loop*4*conv # *4 from "per 6 hours" to "per day"
   
   saveRDS(df, file = file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime)))
   
@@ -424,6 +456,33 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   
 }
 
+
+calc_area_loop <- function(df, ptd) {
+  
+  x_agg <- aggregate(cbind(aldis) ~ latitude + longitude, data = df, FUN = mean)
+  area <- calc_area(x_agg)
+  area_loop <- vector("numeric", length(df$longitude))
+  
+  length_df <- length(x_agg$latitude)
+  
+  for (i in seq(1,length_df,1)) {
+    index_loop <- which( x_agg$longitude[i] == df$longitude & x_agg$latitude[i] == df$latitude )
+    area_loop[index_loop] <- area[i]
+    
+    print(paste0(round(i/length_df*100, 1), "% done subsetting area"))
+    rm(index_loop)
+  }
+  
+  if (any(area_loop==0)) {
+    stop("Some area was not replaced with a proper area and is instead 0.")
+  }
+  
+  
+  area_df <- data.frame(longitude = df$longitude, latitude = df$latitude, area_loop = area_loop)
+  saveRDS(area_df, file = file.path(ptd, "area_df.rds"))
+  
+  return(area_df)
+}
 
 
 
@@ -438,10 +497,17 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
   }
   
   
-  year_seq <- seq(year[1], year[2], 1)
   
-  df <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime)))
+  fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
+  if (file.exists(fp)) {
+    df <- readRDS(fp)
+  } else if (!file.exists(fp)) {
+    df <- combine_leadtimes(ptd, leadtime, output = TRUE)
+  }
+  
   x <- df
+  
+  year_seq <- seq(year[1], year[2], 1)
 
   all_leadtimes <- seq(leadtime, 72, 24)
   i_string <- paste0("E", sprintf("%02d", all_leadtimes))
@@ -450,7 +516,6 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
     colnames(x)[colnames(x) == i_string[i]] <- sprintf("E%d", i)
   }
 
-  sprintf("E%02d",i)
   
   ## Aggregate over specified time period  
   if (any(season<=4 & season>=1)) {
@@ -475,14 +540,6 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
     stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
   }
   
-
-  # Conversion
-  area <- as.numeric(readRDS(file = file.path(ptd, "area.rds"))$area) # 0.0013 secs
-  
-  conv <- 100 # convert to 100 km^-2
-  xx <- xx %>%  mutate(across(c(E1, E2, E3), function(x) x*conv))
-  
-  xx$aldis <- xx$aldis/area*4*conv # *4 from "per 6 hours" to "per day"
 
   for (i in seq(1, length(all_leadtimes), 1)) {
     xx[[sprintf("E_A_diff_%02d", all_leadtimes[i])]] <- xx[[sprintf("E%d", i)]] - xx$aldis
@@ -594,6 +651,6 @@ calc_area <- function(data, delta = .1) {
   )
   lst <- map(lst, st_polygon)
   lst <- st_sfc(lst, crs = st_crs(4326))
-  data$area <- as.numeric(set_units(st_area(lst), km^2))
-  return(data)
+  area <- as.numeric(set_units(st_area(lst), km^2))
+  return(area)
 }
