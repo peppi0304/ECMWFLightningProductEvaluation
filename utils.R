@@ -9,6 +9,7 @@ library("svglite") # saving plots in svg
 library("units") # for calc_area
 library("gridGraphics") # Load base R plot into ggarange
 library("autoimage")
+library("scales") # for scientific labels
 Sys.setenv("TZ" = "UTC")
 
 
@@ -163,15 +164,18 @@ plot_map <- function(ptd, ptp, leadtime,
                  guide = "colorsteps",
                  labels = as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
                  ) + 
-    geom_sf(data = eu, fill = NA) +
+    geom_sf(data = eu, fill = NA, color = "gray70") +
     geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
                                        min(x$longitude), max(x$longitude)),
                                  y = c(min(x$latitude), max(x$latitude),
                                        max(x$latitude), min(x$latitude))),
                aes(x = x, y = y), size = 1, shape = 4) +
     labs(fill = legend_title) +
-    xlim(min(x$longitude), max(x$longitude)) +
-    ylim(min(x$latitude), max(x$latitude))
+    scale_x_continuous(limits = c(min(x$longitude), max(x$longitude)), expand = c(0, 0)) +
+    scale_y_continuous(limits = c(min(x$latitude), max(x$latitude)), expand = c(0, 0))
+    
+    #xlim(min(x$longitude), max(x$longitude)) +
+    #ylim(min(x$latitude), max(x$latitude))
   
   
   
@@ -203,7 +207,7 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[10] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[11] ~ 9)
 
     # Make ECMWF plots with the quantiles of ALDIS
-    E <- ggplot() + # size = 3
+    E <- ggplot() +
       geom_tile(aes(x = x$longitude + 0.05, y = x$latitude + 0.05, fill =  x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]]), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
@@ -224,7 +228,7 @@ plot_map <- function(ptd, ptp, leadtime,
       ylim(min(x$latitude), max(x$latitude))
     
     # Make ECMWF-ALDIS plots with the difference deciles
-    E_diff <- ggplot() + # size = 3
+    E_diff <- ggplot() +
       geom_tile(aes(x = x$longitude + 0.05, y = x$latitude + 0.05, fill = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] ), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
@@ -248,27 +252,27 @@ plot_map <- function(ptd, ptp, leadtime,
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
   }
   
-  
+  pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
   
   # Currently only necessary because the second plot is empty
-  plot_list <- list(A = A, asdf = rectGrob(gp=gpar(col=NA)),
+  plot_list <- list(A = A, pdf_plot = pdf_plot,  #  pdf_plot = pdf_plot    asdf = rectGrob(gp=gpar(col=NA))
                    E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
                    E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
                    E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
   
-  #AE <- ggarrange(A, "",
- #                 E_all[[1]]$E, E_all[[1]]$E_diff,
-   #               E_all[[2]]$E, E_all[[2]]$E_diff,
+  #AE <- ggarrange(A, pdf_plot,
+  #                E_all[[1]]$E, E_all[[1]]$E_diff,
+  #                E_all[[2]]$E, E_all[[2]]$E_diff,
   #                E_all[[3]]$E, E_all[[3]]$E_diff,
-   #               labels = c("ALDIS", "",
-    #                         "ECMWF +0 day","ECMWF - ALDIS +0 day",
-     #                        "ECMWF +1 day","ECMWF - ALDIS +1 day",
-      #                       "ECMWF +2 day","ECMWF - ALDIS +2 day"),
-       #           nrow = 4, ncol = 2)
+  #                labels = c("ALDIS", "Density plot",
+  #                           "ECMWF +0 day","ECMWF - ALDIS +0 day",
+  #                           "ECMWF +1 day","ECMWF - ALDIS +1 day",
+  #                           "ECMWF +2 day","ECMWF - ALDIS +2 day"),
+  #                nrow = 4, ncol = 2)
   
   # Make a combined plot of all the created plots
   AE <- ggarrange(plotlist = plot_list,
-                  labels = c("ALDIS", "",
+                  labels = c("ALDIS", "Density plot",
                              "ECMWF +0 day","ECMWF - ALDIS +0 day",
                              "ECMWF +1 day","ECMWF - ALDIS +1 day",
                              "ECMWF +2 day","ECMWF - ALDIS +2 day"),
@@ -298,8 +302,15 @@ plot_map <- function(ptd, ptp, leadtime,
 
 
 
-plot_pdf <- function(ptd, leadtime) {
+plot_pdf <- function(ptd, leadtime, year, season, month) {
   
+  #ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
+  #leadtime <- 6
+  #year <- c(2019, 2022)
+  #season <- NULL
+  #month <- NULL
+  
+  legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
   
   fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
   if (file.exists(fp)) {
@@ -308,30 +319,89 @@ plot_pdf <- function(ptd, leadtime) {
     df <- combine_leadtimes(ptd, leadtime, output = TRUE)
   }
   
-  #plot(df$E18, qnorm(df$E18))
+  year_seq <- seq(year[1], year[2], 1)
   
-  hist(df$E18)#, prob = TRUE)
+  if (any(season<=4 & season>=1)) {
+    df <-  df[df$season %in% season & df$year %in% year_seq, ]
+    
+  } else if (any(month<=12 & month>=1)) {
+    df <- df[df$month %in% month & df$year %in% year_seq, ]
+    
+  } else if (all(is.null(season), is.null(month))) {
+    df <- df[df$year %in% year_seq, ]
+    
+  } else {
+    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
+  }
   
-  hist(df$E18[df$E18>10^2])
+  #width <- 6*10/7.10
+  #height <- 2
+  #dev.new(width = width, height = height)
+  #col <- c("#F8766D", "#7CAE00", "#00BFC4", "#C77CFF")
   
-  hist(df$E18-df$aldis)
+  # First way of plotting with base R
+  #dA <- density(df$aldis, adjust = 1, bw = 100, from = 0)
+  #d1 <- density(df[,8], adjust = 1, bw = 100, from = 0)
+  #d2 <- density(df[,9], adjust = 1, bw = 100, from = 0)
+  #d3 <- density(df[,10], adjust = 1, bw = 100, from = 0)
+  
+  #plot(dA, log = "y", xaxs = "i", col = col[1], main = "", xlab = legend_title)#, xlim = c(0,200), ylim = c(10^-4, 10^-2)) # xlim = c(1.99*10^2, 2500)
+  #lines(d1, col = col[2])
+  #lines(d2, col = col[3])
+  #lines(d3, col = col[4])
+  #grid(NULL, NULL, col = "grey50")
+  #legend("topright", c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day"), fill = col)
+  
+  #pdf_plot <- recordPlot()
+  #plot.new()
   
   
   
-
-  plot(density(df$E18[df$E18>10^2], bw = "sj"), xlim = c(1.99*10^2, 2500), ylim= c(0, 0.02))
-  
-  plot(density(df$E18[df$E18>10^1]),)
   
   
-  plot(density(df$E18, bw = "sj"), ylim = c(0,0.02))
+  # Second way of plotting with ggplot
+  dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]), string = rep(c("a", "e1", "e2","e3") , each = length(df$aldis)) )
+  
+  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) +
+    #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
+    geom_line(stat = "density", adjust = 1, bw = 100, trim = TRUE) +
+    labs(x = legend_title) +
+    scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
+    scale_y_continuous(trans = "log10", n.breaks = 5) +
+    scale_x_continuous(limits = c(0, 200))
   
   
-  plot(density(df$E18, bw = 100), log = "y", xlim = c(0,2500))
+  #ggplot() +
+  #  geom_density(aes(x = df$aldis), adjust = 1, bw = 100) + 
+  #  geom_density(aes(x = df[,8]), adjust = 1, bw = 100) +
+  #  geom_density(aes(x = df[,9]), adjust = 1, bw = 100) +
+  #  geom_density(aes(x = df[,10]), adjust = 1, bw = 100, trim = TRUE) +
+  #  scale_y_continuous(trans = "log10")
   
-  plot(density(df$E18-df$aldis))
   
   
+  
+  
+  
+  
+  
+  #plot(df[,8], qnorm(df[,8]))
+  #hist(df[,8])#, prob = TRUE)
+  #hist(df[,8][df[,8]>10^2])
+  #hist(df[,8]-df$aldis)
+  
+  #plot(density(df[,8][df[,8]>10^2], bw = "sj"), xlim = c(1.99*10^2, 2500), ylim= c(0, 0.02))
+  
+  #plot(density(df[,8][df[,8]>10^1]),)
+  #plot(density(df[,8], bw = "sj"), ylim = c(0,0.02))
+  #plot(density(df[,8], bw = 100), log = "y", xlim = c(0,2500))
+  #plot(density(df[,8]-df$aldis))
+  
+  
+  
+  
+  
+  return(pdf_plot)
   
 }
 
@@ -435,8 +505,15 @@ plot_histo_hovm <- function(ptd, ptp) {
   ymin <- rep(c(0, 6, 12, 18), times = 4)
   ymax <- rep(c(6, 12, 18, 24), times = 4)
   
-  plot(c(0, 4), c(0, 24), type= "n", xlab = "", ylab = "")
-  rect(xmin, ymin, xmax, ymax, density = -1, col = col_hovm)# rep(sequential_hcl(4, "Grays"), 4)) "Green"
+  #plot(c(0, 4), c(0, 24), type= "n", xlab = "", ylab = "")
+  #rect(xmin, ymin, xmax, ymax, density = -1, col = col_hovm)# rep(sequential_hcl(4, "Grays"), 4)) "Green"
+  
+  #axis()
+  
+  
+  ## 'Filled' boxes -- see also example(barplot) which may call legend(*, fill=)
+  #barplot(VADeaths)
+  #legend("topright", rownames(VADeaths), fill = gray.colors(nrow(VADeaths)))
   
   
   
@@ -447,8 +524,31 @@ plot_histo_hovm <- function(ptd, ptp) {
   #              # ,floor(max(vmat, na.rm = TRUE)*100)/100)
   #              col = col_hovm_seq, horizontal = FALSE)
   
-  Hovm <- recordPlot()
-  plot.new()
+  #Hovm <- recordPlot()
+  #plot.new()
+  
+  digits <- 2
+  
+  Hovm <- ggplot(NULL, aes(x = xmin + 1, y = ymin + 3, fill = sums)) +
+    geom_tile(colour = "grey50", size = .03) +
+    binned_scale(aesthetics = "fill",
+                 scale_name = "stepsn", 
+                 palette = function(x) col_hovm_seq,
+                 breaks = quants_sums[-c(1, length(quants_sums))],
+                 limits = quants_sums[c(1, length(quants_sums))],
+                 show.limits = TRUE, 
+                 guide = "colorsteps",
+                 labels = label_scientific(digits = digits),
+                 name = "Li per?"# ~ round(.x, 3)
+    ) +
+    scale_x_continuous(name = "Season", breaks = c(1:4), labels = c("DJF", "MAM", "JJA", "SON"), limits = c(0.5, 4.5), expand = c(0, 0)) + 
+    scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) + 
+    geom_label(aes(label = scientific(sums, digits = digits + 1)), colour = "black", size = 4, fill = "white")
+  
+  
+  
+  
+  
   
   
   
@@ -458,20 +558,23 @@ plot_histo_hovm <- function(ptd, ptp) {
   e1 <- c(sum(df_list[["L6"]][9]), sum(df_list[["L12"]][9]), sum(df_list[["L18"]][9]), sum(df_list[["L24"]][9]))
   e2 <- c(sum(df_list[["L6"]][10]), sum(df_list[["L12"]][10]), sum(df_list[["L18"]][10]), sum(df_list[["L24"]][10]))
   
-  histo_df <- data.frame(x = rep(c("0 to 6","6 to 12","12 to 18","18 to 24"), 4), y = c(a, e0, e1, e2), y_lab = rep(c("a","e0","e1","e2"), each = 4))
+  histo_df <- data.frame(x = rep(leadtimes, length(leadtimes)), y = c(a, e0, e1, e2), y_lab = rep(c("a","e0","e1","e2"), each = 4))
   
-  Histo <- ggplot(data = histo_df, aes(x = fct_inorder(x), y = y, group = y_lab)) +
+  Histo <- ggplot(data = histo_df, aes(x = x, y = y, group = y_lab)) +
     geom_point(aes(color = y_lab)) +
-    geom_line(aes(color = y_lab)) #+
-  #scale_color_manual(values = c("black", sequential_hcl(4, palette = "BluGrn", power = 0.6, rev = TRUE)[2:4]))
-  #geom_blank() + 
-  #geom_line() +
-  #geom_point() +
-  #geom_bar()
+    geom_line(aes(color = y_lab)) +
+    scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) +
+    scale_x_continuous(name = "Time of day UTC", breaks = c(leadtimes), labels = c("0 to 6", "6 to 12", "12 to 18", "18 to 24"), limits = c(5, 25), expand = c(0, 0)) +
+    scale_y_continuous(name = "Ligthning", n.breaks = 5) # trans = "log10",
+
   
-  Histo_Hovm <- ggarrange(Histo, Hovm,
-                 labels = c("Histo", "Hovmoeller"),
-                 nrow = 1, ncol = 2)
+  
+  Histo_Hovm <- ggarrange(NULL, NULL, Histo, Hovm,
+                 labels = c("Sum of Lightning per time of day", "Lightning per season and time of day?", "", ""),
+                 #label.x = 0.5,
+                 hjust = c(0, 0),
+                 heights = c(0.06, 1),
+                 nrow = 2, ncol = 2)
   
   png(file.path(ptp, "Histo_Hovm.png"), bg = "#FFFFFF", 
       width = 10, height = 5, units = "in", res = 200)
