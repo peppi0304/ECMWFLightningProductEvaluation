@@ -1,3 +1,7 @@
 data
 data/*
 *.log
+.Rproj.user
+.Rproj
+__pycache__
+__pycache__/
