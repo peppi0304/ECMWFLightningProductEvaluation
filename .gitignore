@@ -1,11 +1,7 @@
 data
 data/*
 *.log
-<<<<<<< HEAD
 .Rproj.user
 __pycache__
 __pycache__/*
 .Rhistory
-
-=======
->>>>>>> b9e046349cdb22c0baf1e323506654331953e596
