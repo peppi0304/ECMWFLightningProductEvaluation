@@ -25,6 +25,7 @@ leadtimes = range(args.leadtimestart, args.leadtimeend+6, 6)
 
 for l in leadtimes:
   # Create filepaths
+  # Pythons range stops one before the stop variable so +1 is required
   rng = range(args.yearstart, args.yearend+1)
   EF = []
 

@@ -10,6 +10,7 @@ library("units") # for calc_area
 library("gridGraphics") # Load base R plot into ggarange
 library("autoimage")
 library("scales") # for scientific labels
+library("formatdown")
 Sys.setenv("TZ" = "UTC")
 
 
@@ -106,6 +107,7 @@ plot_map <- function(ptd, ptp, leadtime,
   rnd <- 2
   color_bg <- "#FFFFFF" #  "#FFFFFF" # "grey50"
   color_grid <- "grey50"
+  color_border <- "gray70"
   
   
   
@@ -164,7 +166,7 @@ plot_map <- function(ptd, ptp, leadtime,
                  guide = "colorsteps",
                  labels = as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
                  ) + 
-    geom_sf(data = eu, fill = NA, color = "gray70") +
+    geom_sf(data = eu, fill = NA, color = color_border) +
     geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
                                        min(x$longitude), max(x$longitude)),
                                  y = c(min(x$latitude), max(x$latitude),
@@ -217,7 +219,7 @@ plot_map <- function(ptd, ptp, leadtime,
                    show.limits = FALSE, 
                    guide = "colorsteps",
                    labels = as.character(round(c(0,quants), digits = rnd))) +
-      geom_sf(data = eu, fill = NA) +
+      geom_sf(data = eu, fill = NA, color = color_border) +
       geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
                                          min(x$longitude), max(x$longitude)),
                                    y = c(min(x$latitude), max(x$latitude),
@@ -304,11 +306,11 @@ plot_map <- function(ptd, ptp, leadtime,
 
 plot_pdf <- function(ptd, leadtime, year, season, month) {
   
-  #ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
-  #leadtime <- 6
-  #year <- c(2019, 2022)
-  #season <- NULL
-  #month <- NULL
+  ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
+  leadtime <- 24
+  year <- c(2019, 2022)
+  season <- NULL
+  month <- NULL
   
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
   
@@ -358,17 +360,86 @@ plot_pdf <- function(ptd, leadtime, year, season, month) {
   
   
   
+  #from <- -1
+  #to <- 5
+  
+  #scientific(length(which(df$aldis>=from & df$aldis<to)), digits = 4)
+  #scientific(length(which(df[,8]>=from & df[,8]<to)), digits = 4)
+  #scientific(length(which(df[,9]>=from & df[,9]<to)), digits = 4)
+  #scientific(length(which(df[,10]>=from & df[,10]<to)), digits = 4)
+  
+  #length(which(df$aldis<0))
+  #length(which(df[,8]<0))
+  #length(which(df[,9]<0))
+  #length(which(df[,10]<0))
+  #length(which(df$E66<0 & df$E66 >-10^-5))
+  
+  
+  
+  
+  sum(df[ df$year==2019 & df[,8]<0 ,8])
+  sum(df[ df$year==2019 & df[,8]>=0 ,8])
+  
+  sum(df[ df$year==2019 & df[,9]<0 ,9])
+  sum(df[ df$year==2019 & df[,9]>=0 ,9])
+  
+  sum(df[ df$year==2019 & df[,10]<0 ,10])
+  sum(df[ df$year==2019 & df[,10]>=0 ,10])
+  
+  
+  
+  
+  sum(df[ df$year==2020 & df[,8]<0 ,8])
+  sum(df[ df$year==2020 & df[,8]>=0 ,8])
+  
+  sum(df[ df$year==2020 & df[,9]<0 ,9])
+  sum(df[ df$year==2020 & df[,9]>=0 ,9])
+  
+  sum(df[ df$year==2020 & df[,10]<0 ,10])
+  sum(df[ df$year==2020 & df[,10]>=0 ,10])
+  
+  
+  
+
+  sum(df[ df$year==2021 & df[,8]<0 ,8])
+  sum(df[ df$year==2021 & df[,8]>=0 ,8])
+  
+  sum(df[ df$year==2021 & df[,9]<0 ,9])
+  sum(df[ df$year==2021 & df[,9]>=0 ,9])
+  
+  sum(df[ df$year==2021 & df[,10]<0 ,10])
+  sum(df[ df$year==2021 & df[,10]>=0 ,10])
+  
+  
+  
+  
+  sum(df[ df$year==2022 & df[,8]<0 ,8])
+  sum(df[ df$year==2022 & df[,8]>=0 ,8])  
+  
+  sum(df[ df$year==2022 & df[,9]<0 ,9])
+  sum(df[ df$year==2022 & df[,9]>=0 ,9])
+  
+  sum(df[ df$year==2022 & df[,10]<0 ,10])
+  sum(df[ df$year==2022 & df[,10]>=0 ,10])
+  
+  
+  
   
   # Second way of plotting with ggplot
   dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]), string = rep(c("a", "e1", "e2","e3") , each = length(df$aldis)) )
   
-  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) +
+  pdf_plot <- ggplot(dat, aes(x = aeee, fill = string)) + #, aes(x = aeee, color = string)
     #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
-    geom_line(stat = "density", adjust = 1, bw = 100, trim = TRUE) +
-    labs(x = legend_title) +
-    scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
+    #geom_line(stat = "density", adjust = 1, bw = 100, trim = FALSE) +
+    #labs(x = legend_title) +
+    geom_histogram(color="black", position = "identity", alpha = 0.2,
+                   breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
+    scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
+    #labs(fill = )
+    #scale_fill_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
     scale_y_continuous(trans = "log10", n.breaks = 5) +
-    scale_x_continuous(limits = c(0, 200))
+    scale_x_continuous(limits = c(0,200))#trans = "log10")
+    
   
   
   #ggplot() +
@@ -396,7 +467,6 @@ plot_pdf <- function(ptd, leadtime, year, season, month) {
   #plot(density(df[,8], bw = "sj"), ylim = c(0,0.02))
   #plot(density(df[,8], bw = 100), log = "y", xlim = c(0,2500))
   #plot(density(df[,8]-df$aldis))
-  
   
   
   
@@ -505,6 +575,13 @@ plot_histo_hovm <- function(ptd, ptp) {
   ymin <- rep(c(0, 6, 12, 18), times = 4)
   ymax <- rep(c(6, 12, 18, 24), times = 4)
   
+  
+  length(unique(df_list$L18$longitude))
+  length(unique(df_list$L18$latitude))
+  length(unique(df_list$L18$year))
+  
+  sum(df_list$L18$season==1)/4361/4
+  
   #plot(c(0, 4), c(0, 24), type= "n", xlab = "", ylab = "")
   #rect(xmin, ymin, xmax, ymax, density = -1, col = col_hovm)# rep(sequential_hcl(4, "Grays"), 4)) "Green"
   
@@ -538,21 +615,32 @@ plot_histo_hovm <- function(ptd, ptp) {
                  limits = quants_sums[c(1, length(quants_sums))],
                  show.limits = TRUE, 
                  guide = "colorsteps",
-                 labels = label_scientific(digits = digits),
+                 labels = ~ format_power(.x, digits = 3, format = "engr"), #label_scientific(digits = digits),
                  name = "Li per?"# ~ round(.x, 3)
     ) +
     scale_x_continuous(name = "Season", breaks = c(1:4), labels = c("DJF", "MAM", "JJA", "SON"), limits = c(0.5, 4.5), expand = c(0, 0)) + 
     scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) + 
-    geom_label(aes(label = scientific(sums, digits = digits + 1)), colour = "black", size = 4, fill = "white")
+    
+    geom_label(aes(label = format_power(sums, digits = 3, format = "engr") ), colour = "black", size = 4, fill = "white")
+    #geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2) ), colour = "black", size = 2, fill = "white")
+    #geom_label(aes(fill = sums), label = label_number(scale = 1e-9, accuracy = 2), colour = "black", size = 2, fill = "white")
   
+    
+    
+    
+    
+  cat(paste0(substring(format_power(6370000), c(2, 13, 18), c(5, 14, 18) ), c("*", "^")), sep = "")
   
+  theme_minimal() +
+  scale_x_continuous(labels  = 
+                       label_number(scale = 1e-9, prefix = "$", suffix = "b", accuracy = 1))
   
+    geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2), fill = sums), colour = "black", size = 2, fill = "white")
   
-  
-  
-  
-  
-  
+    
+    
+    
+    
   a <- c(sum(df_list[["L6"]]["aldis"]), sum(df_list[["L12"]]["aldis"]), sum(df_list[["L18"]]["aldis"]), sum(df_list[["L24"]]["aldis"]))
   e0 <- c(sum(df_list[["L6"]][8]), sum(df_list[["L12"]][8]), sum(df_list[["L18"]][8]), sum(df_list[["L24"]][8]))
   e1 <- c(sum(df_list[["L6"]][9]), sum(df_list[["L12"]][9]), sum(df_list[["L18"]][9]), sum(df_list[["L24"]][9]))
@@ -772,7 +860,7 @@ calc_area_loop <- function(df, ptd) {
 #' aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022))
 #' 
 #' # aggregate data to E:/project/data for the 6 to 12 hour time of the day 
-#' f# rom the for years from 2019 until 2022 included but only for the wintermonths DFJ
+#' # from the for years from 2019 until 2022 included but only for the wintermonths DJF
 #' aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022), season = 1)
 #' 
 aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month = NULL, output = FALSE) {

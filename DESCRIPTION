@@ -1,0 +1,31 @@
+Package: ecmwflightningproductevaluation
+Title: ECMWF Lightning Product Evaluation
+Version: 0.0.6
+Authors@R: c(
+    person(given = "Sebastian",
+           family = "Dobesberger",
+           role = c("cre", "aut"),
+           email = "sebastian.dobesberger@student.uibk.ac.at" ),
+    person(given = "Georg J.",
+           family = "Mayr",
+           role = "ctb",
+           email = "Georg.Mayr@uibk.ac.at",
+           comment = c(ORCID = "0000-0001-6661-9453") ),
+    person(given = "Deborah",
+           family = "Morgenstern",
+           role = "aut",
+           email = "Deborah.Morgenstern@uibk.ac.at",
+           comment = c(ORCID = "0000-0002-0915-5725") ),
+    person(given = "Thorsten",
+           family = "Simon",
+           role = "aut",
+           email = "Thorsten.Simon@uibk.ac.at",
+           comment = c(ORCID = "0000-0002-3778-7738") ))
+Description: Uses ALDIS and ECMWF Ligthning Product data and compares them.
+Depends: R(>= 4.2)
+Imports: arrow, tidyverse, sf, colorspace, ggpubr, svglite, units, gridGraphics, autoimage
+LazyData: true
+License: GPL (>= 3)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.2.3
