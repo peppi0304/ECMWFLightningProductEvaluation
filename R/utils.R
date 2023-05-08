@@ -197,7 +197,7 @@ plot_map <- function(ptd, ptp, leadtime,
     
     # Same for the difference
     x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
-      case_when(x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[1] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[2] ~ 0,
+      case_when(x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] >= quants_diff[1] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[2] ~ 0,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[2] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[3] ~ 1,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[3] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[4] ~ 2,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[4] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[5] ~ 3,
@@ -207,10 +207,11 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[8] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[9] ~ 7,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[9] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[10] ~ 8,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[10] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[11] ~ 9)
-
+    
+    
     # Make ECMWF plots with the quantiles of ALDIS
-    E <- ggplot() +
-      geom_tile(aes(x = x$longitude + 0.05, y = x$latitude + 0.05, fill =  x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]]), colour = "grey50", size = sep) +
+    E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
@@ -230,8 +231,8 @@ plot_map <- function(ptd, ptp, leadtime,
       ylim(min(x$latitude), max(x$latitude))
     
     # Make ECMWF-ALDIS plots with the difference deciles
-    E_diff <- ggplot() +
-      geom_tile(aes(x = x$longitude + 0.05, y = x$latitude + 0.05, fill = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] ), colour = "grey50", size = sep) +
+    E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil ), colour = "grey50", size = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
@@ -249,18 +250,20 @@ plot_map <- function(ptd, ptp, leadtime,
       labs(fill = legend_title, x = "", y = "") +
       xlim(min(x$longitude), max(x$longitude)) +
       ylim(min(x$latitude), max(x$latitude))
-    
+
     # Save both plots into a list that is saved into the E_all list
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
+    
   }
   
-  pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
+  #pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
+  pdf_plot <- rectGrob(gp = gpar(col = NA))
   
   # Currently only necessary because the second plot is empty
-  plot_list <- list(A = A, pdf_plot = pdf_plot,  #  pdf_plot = pdf_plot    asdf = rectGrob(gp=gpar(col=NA))
-                   E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
-                   E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
-                   E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
+  plot_list <- list(A = A, pdf_plot = pdf_plot, #  pdf_plot = pdf_plot    asdf = rectGrob(gp=gpar(col=NA))
+                    E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
+                    E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
+                    E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
   
   #AE <- ggarrange(A, pdf_plot,
   #                E_all[[1]]$E, E_all[[1]]$E_diff,
