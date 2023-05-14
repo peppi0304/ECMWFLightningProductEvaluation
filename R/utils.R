@@ -34,7 +34,7 @@ Sys.setenv("TZ" = "UTC")
 #' @param title Title of the plot that gets added infront of the timeframe
 #' @param saveas A string with what filetype the plot should be saved as. Either "svg", "png" or "svgpng"
 #'
-#' @return A list where the complete plot is saved
+#' @return Returns a list where the complete plot is saved
 #' @export
 #'
 #' @examples
@@ -85,7 +85,7 @@ plot_map <- function(ptd, ptp, leadtime,
   eu <- st_read(eu, quiet = TRUE)
   eu <- st_geometry(eu)
   # Test rectangle
-  #eu[[13]][[1]][[1]] <- matrix(c(  12,14,14,12,12,   46,46,47,47,46),ncol = 2)+0.01
+  #eu[[13]][[1]][[1]] <- matrix(c(  12,14,14,12,12,   46,46,47,47,46), ncol = 2) + 0.01
   
   # Title of the legend
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
@@ -110,6 +110,15 @@ plot_map <- function(ptd, ptp, leadtime,
   color_border <- "gray70"
   
   
+
+  # Make quantiles of ALDIS data
+  quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1))
+  quants <- unname(quants)
+  # Add two more "quantiles for when ECMWF data is outside of those quantiles
+  # A above and below "125%-quantile"
+  quants <- c(0, 0, quants,
+              quants[4] + (quants[4]-quants[3]),
+              quants[4] + 2*(quants[4]-quants[3]))
   
   # All leadtimes for each day
   all_leadtimes <- seq(leadtime, 72, 24)
@@ -117,7 +126,8 @@ plot_map <- function(ptd, ptp, leadtime,
   quants_diff <- quantile(c(x[sprintf("E_A_diff_%02d", all_leadtimes[1])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[2])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[3])][,1]),
-                          probs = seq(0,1,0.1))
+                          probs = seq(0, 1 ,0.1))
+  quants_diff <- unname(quants_diff)
   
   # Make the color vector, so that the decile around 0 is white and the rest 
   # of the input col_diff are centered around that
@@ -132,39 +142,51 @@ plot_map <- function(ptd, ptp, leadtime,
   # the white, where the difference is of the data is around 0
   col_diff <- col_diff[seq( col_mid-mid+1, col_mid+half_length, 1)]
   
-  # Make quantiles of ALDIS data
-  quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1))
-  # Add two more "quantiles for when ECMWF data is outside of those quantiles
-  # A above and below "125%-quantile"
-  quants[5] <- quants[4]+(quants[4]-quants[3])
   
   # Create fake breaks for the plots where the quantiles and deciles are put into.
+  # This has to because there can not be a break exactly around 0.
   breaks <- seq(-0.5, 6.5, 1)
   breaks_diff <- seq(-0.5, 9.5, 1)
   
+  # Function for creating scale labels in the plots
+  lab <- function(x, quants, breaks, rnd) {
+    #if(length(x)==2) {
+    #  return(aquants[c(1, length(aquants))])
+    #} else {
+    #  return(aquants[-c(1, length(aquants))])
+    #}
+    #x <- seq(.5, 5.5, 1)
+    #x <- c(-0.5, 6.5)
+    return( format( round(quants[match(x, breaks)], rnd), nsmall = 2 ) )
+    #return( format( round(quants[which(breaks %in% x)], rnd), nsmall = 2 ) )
+    #return( round(quants[which(breaks %in% x)], rnd) )
+    
+  }
+  
   # Create fake quantiles inbetween the fake breaks where the quantiles are set into
   x <- x %>%
-    mutate(aldis_quant = case_when(aldis == 0 ~ 0,
-                                   aldis > 0 & aldis <= quants[1] ~ 1,
-                                   aldis > quants[1] & aldis <= quants[2] ~ 2,
-                                   aldis > quants[2] & aldis <= quants[3] ~ 3,
-                                   aldis > quants[3] & aldis <= quants[4] ~ 4,
-                                   aldis > quants[4] & aldis <= quants[5] ~ 5,
-                                   aldis > quants[5] ~ 6))
-  
-  
+    mutate(aldis_quant = case_when(aldis == quants[2] ~ 0,
+                                   aldis > quants[2] & aldis <= quants[3] ~ 1,
+                                   aldis > quants[3] & aldis <= quants[4] ~ 2,
+                                   aldis > quants[4] & aldis <= quants[5] ~ 3,
+                                   aldis > quants[5] & aldis <= quants[6] ~ 4,
+                                   aldis > quants[6] & aldis <= quants[7] ~ 5,
+                                   aldis > quants[7] & aldis <= quants[8] ~ 6))
   
   # ALDIS plot A
   A <- ggplot(data = x) +
-    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis_quant), colour = "grey50", size = sep) +
+    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis_quant), colour = "grey50", linewidth = sep) +
     binned_scale(aesthetics = "fill",
-                 scale_name = "stepsn", 
+                 scale_name = "stepsn",
                  palette = function(x) col,
+                 name = legend_title,
                  breaks = breaks[-c(1,length(breaks))],
                  limits = c(breaks[1], breaks[length(breaks)]),
-                 show.limits = FALSE, 
+                 show.limits = TRUE,
                  guide = "colorsteps",
-                 labels = as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
+                 # labels function runs two times because of show.limits = TRUE
+                 labels = ~lab(.x, quants, breaks, rnd),#[c(-1, -8)], #aquants[c(-1,-2, -7, -8)],#~lab(.x, aquants, breaks, rnd)# aquants[c(-1, -8)]#~ lab(.x, aquants, breaks, rnd) #~ lab(.x, rnd) # as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
+                 na.value = "black"
                  ) + 
     geom_sf(data = eu, fill = NA, color = color_border) +
     geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
@@ -172,12 +194,11 @@ plot_map <- function(ptd, ptp, leadtime,
                                  y = c(min(x$latitude), max(x$latitude),
                                        max(x$latitude), min(x$latitude))),
                aes(x = x, y = y), size = 1, shape = 4) +
-    labs(fill = legend_title) +
-    scale_x_continuous(limits = c(min(x$longitude), max(x$longitude)), expand = c(0, 0)) +
-    scale_y_continuous(limits = c(min(x$latitude), max(x$latitude)), expand = c(0, 0))
+    #scale_x_continuous(limits = c(min(x$longitude), max(x$longitude)), expand = c(1/9, 0)) + # 1/9, 0
+    #scale_y_continuous(limits = c(min(x$latitude), max(x$latitude)), expand = c(1/9, 0))
     
-    #xlim(min(x$longitude), max(x$longitude)) +
-    #ylim(min(x$latitude), max(x$latitude))
+    xlim(min(x$longitude)-0.5, max(x$longitude)+0.5) +
+    ylim(min(x$latitude)-0.5, max(x$latitude)+0.5)
   
   
   
@@ -188,12 +209,13 @@ plot_map <- function(ptd, ptp, leadtime,
   for (i in seq(1, length(all_leadtimes), 1)) {
     # Create extra column for the "quantile number"
     x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <-
-      case_when(x[[sprintf("E%02d", all_leadtimes[i])]] == 0 ~ 0,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > 0 & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[1] ~ 1,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[1] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[2] ~ 2,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[2] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[3] ~ 3,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[3] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[4] ~ 4,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[4] ~ 5)
+      case_when(x[[sprintf("E%02d", all_leadtimes[i])]] == quants[2] ~ 0,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[2] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[3] ~ 1,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[3] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[4] ~ 2,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[4] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[5] ~ 3,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[5] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[6] ~ 4,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[6] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[7] ~ 5,
+                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[7] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[8] ~ 6)
     
     # Same for the difference
     x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
@@ -211,43 +233,49 @@ plot_map <- function(ptd, ptp, leadtime,
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil), colour = "grey50", size = sep) +
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil), colour = "grey50", linewidth = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
+                   name = legend_title,
                    breaks = breaks[-c(1,length(breaks))],
                    limits = c(breaks[1], breaks[length(breaks)]),
-                   show.limits = FALSE, 
+                   show.limits = TRUE, 
                    guide = "colorsteps",
-                   labels = as.character(round(c(0,quants), digits = rnd))) +
+                   labels = ~lab(.x, quants, breaks, rnd),
+                   na.value = "black"
+      ) +
       geom_sf(data = eu, fill = NA, color = color_border) +
       geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
                                          min(x$longitude), max(x$longitude)),
                                    y = c(min(x$latitude), max(x$latitude),
                                          max(x$latitude), min(x$latitude))),
                  aes(x = x, y = y), size = 1, shape = 4) +
-      labs(fill = legend_title, x = "", y = "") +
+      labs(x = "", y = "") +
       xlim(min(x$longitude), max(x$longitude)) +
       ylim(min(x$latitude), max(x$latitude))
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil ), colour = "grey50", size = sep) +
+      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil ), colour = "grey50", linewidth = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
+                   name = legend_title,
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
-                   show.limits = FALSE, 
+                   show.limits = TRUE, 
                    guide = "colorsteps",
-                   labels = as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))) +
+                   labels = ~lab(.x, quants_diff, breaks_diff, rnd), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
+                   na.value = "black"
+      ) +
       geom_sf(data = eu, fill = NA) +
       geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
                                          min(x$longitude), max(x$longitude)),
                                    y = c(min(x$latitude), max(x$latitude),
                                          max(x$latitude), min(x$latitude))),
                  aes(x = x, y = y), size = 1, shape = 4) +
-      labs(fill = legend_title, x = "", y = "") +
+      labs(x = "", y = "") +
       xlim(min(x$longitude), max(x$longitude)) +
       ylim(min(x$latitude), max(x$latitude))
 
@@ -264,16 +292,6 @@ plot_map <- function(ptd, ptp, leadtime,
                     E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
                     E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
                     E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
-  
-  #AE <- ggarrange(A, pdf_plot,
-  #                E_all[[1]]$E, E_all[[1]]$E_diff,
-  #                E_all[[2]]$E, E_all[[2]]$E_diff,
-  #                E_all[[3]]$E, E_all[[3]]$E_diff,
-  #                labels = c("ALDIS", "Density plot",
-  #                           "ECMWF +0 day","ECMWF - ALDIS +0 day",
-  #                           "ECMWF +1 day","ECMWF - ALDIS +1 day",
-  #                           "ECMWF +2 day","ECMWF - ALDIS +2 day"),
-  #                nrow = 4, ncol = 2)
   
   # Make a combined plot of all the created plots
   AE <- ggarrange(plotlist = plot_list,
