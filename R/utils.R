@@ -230,6 +230,14 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[9] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[10] ~ 8,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[10] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[11] ~ 9)
     
+    if (any( x[[sprintf("E%02d", all_leadtimes[i])]] > quants[length(quants)] )) {
+      warning("ECMWF data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")
+    }
+    
+    if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
+      warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")
+    }
+    
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
