@@ -101,15 +101,6 @@ plot_map <- function(ptd, ptp, leadtime,
     x <- aggregate_data(ptd, ptp, leadtime, year, title, season, month, output = TRUE)
   }
   
-  
-  # Several settings for the plots
-  sep <- .03
-  rnd <- 2
-  color_bg <- "#FFFFFF" #  "#FFFFFF" # "grey50"
-  color_grid <- "grey50"
-  color_border <- "gray70"
-  
-  
 
   # Make quantiles of ALDIS data
   quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1))
@@ -173,9 +164,25 @@ plot_map <- function(ptd, ptp, leadtime,
                                    aldis > quants[6] & aldis <= quants[7] ~ 5,
                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
   
+  # Several settings for the plots
+  sep <- 0#0.03 #.03
+  rnd <- 2
+  color_bg <- "#FFFFFF" #  "#FFFFFF" # "grey50"
+  color_grid <- NA#"gray50" # The lower the number the darker
+  color_border <- "gray70"
+  color_border_diff <- "gray30"
+  width_border <- .5
+  d_long <- 0.05
+  d_lat <- -0.05
+  scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude) + 0.1)
+  scale_breaks_y <- c(min(x$latitude) - 0.1, seq(46,49,1), max(x$latitude))
+  scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
+  scale_limits_y <- c(min(x$latitude) - 0.1, max(x$latitude))
+  
+  
   # ALDIS plot A
-  A <- ggplot(data = x) +
-    geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = aldis_quant), colour = "grey50", linewidth = sep) +
+  A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
+    geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = aldis_quant), colour = color_grid, linewidth = sep) + #, linetype = "dotted"
     binned_scale(aesthetics = "fill",
                  scale_name = "stepsn",
                  palette = function(x) col,
@@ -184,21 +191,22 @@ plot_map <- function(ptd, ptp, leadtime,
                  limits = c(breaks[1], breaks[length(breaks)]),
                  show.limits = TRUE,
                  guide = "colorsteps",
-                 # labels function runs two times because of show.limits = TRUE
+                 # labels function gets called two times because of show.limits = TRUE
                  labels = ~lab(.x, quants, breaks, rnd),#[c(-1, -8)], #aquants[c(-1,-2, -7, -8)],#~lab(.x, aquants, breaks, rnd)# aquants[c(-1, -8)]#~ lab(.x, aquants, breaks, rnd) #~ lab(.x, rnd) # as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
                  na.value = "black"
                  ) + 
-    geom_sf(data = eu, fill = NA, color = color_border) +
-    geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
-                                       min(x$longitude), max(x$longitude)),
-                                 y = c(min(x$latitude), max(x$latitude),
-                                       max(x$latitude), min(x$latitude))),
-               aes(x = x, y = y), size = 1, shape = 4) +
-    #scale_x_continuous(limits = c(min(x$longitude), max(x$longitude)), expand = c(1/9, 0)) + # 1/9, 0
-    #scale_y_continuous(limits = c(min(x$latitude), max(x$latitude)), expand = c(1/9, 0))
-    
-    xlim(min(x$longitude)-0.5, max(x$longitude)+0.5) +
-    ylim(min(x$latitude)-0.5, max(x$latitude)+0.5)
+    geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
+    #geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
+    #                                   min(x$longitude), max(x$longitude)),
+    #                             y = c(min(x$latitude), max(x$latitude),
+    #                                   max(x$latitude), min(x$latitude))),
+    #           aes(x = x, y = y), size = 1, shape = 4) +
+    scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
+                       limits = scale_limits_x, 
+                       expand = c(0, 10^-12)) + # 1/9, 0
+    scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
+                       limits = scale_limits_y, 
+                       expand = c(0, 10^-12))
   
   
   
@@ -241,7 +249,7 @@ plot_map <- function(ptd, ptp, leadtime,
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil), colour = "grey50", linewidth = sep) +
+      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil), colour = color_grid, linewidth = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
@@ -253,19 +261,18 @@ plot_map <- function(ptd, ptp, leadtime,
                    labels = ~lab(.x, quants, breaks, rnd),
                    na.value = "black"
       ) +
-      geom_sf(data = eu, fill = NA, color = color_border) +
-      geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
-                                         min(x$longitude), max(x$longitude)),
-                                   y = c(min(x$latitude), max(x$latitude),
-                                         max(x$latitude), min(x$latitude))),
-                 aes(x = x, y = y), size = 1, shape = 4) +
-      labs(x = "", y = "") +
-      xlim(min(x$longitude), max(x$longitude)) +
-      ylim(min(x$latitude), max(x$latitude))
+      geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
+      scale_x_continuous(name = "", breaks = scale_breaks_x,
+                         limits = scale_limits_x, 
+                         expand = c(0, 10^-12)) + # 1/9, 0
+      scale_y_continuous(name = "", breaks = scale_breaks_y,
+                         limits = scale_limits_y, 
+                         expand = c(0, 10^-12))
+    
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + 0.05, y = latitude + 0.05, fill = fil ), colour = "grey50", linewidth = sep) +
+      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil ), colour = color_grid, linewidth = sep) +
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
@@ -277,15 +284,14 @@ plot_map <- function(ptd, ptp, leadtime,
                    labels = ~lab(.x, quants_diff, breaks_diff, rnd), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
                    na.value = "black"
       ) +
-      geom_sf(data = eu, fill = NA) +
-      geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
-                                         min(x$longitude), max(x$longitude)),
-                                   y = c(min(x$latitude), max(x$latitude),
-                                         max(x$latitude), min(x$latitude))),
-                 aes(x = x, y = y), size = 1, shape = 4) +
-      labs(x = "", y = "") +
-      xlim(min(x$longitude), max(x$longitude)) +
-      ylim(min(x$latitude), max(x$latitude))
+      geom_sf(data = eu, fill = NA, color = color_border_diff, linewidth = width_border) +
+      scale_x_continuous(name = "", breaks = scale_breaks_x,
+                         limits = scale_limits_x, 
+                         expand = c(0, 10^-12)) + # 1/9, 0
+      scale_y_continuous(name = "", breaks = scale_breaks_y,
+                         limits = scale_limits_y, 
+                         expand = c(0, 10^-12))
+    
 
     # Save both plots into a list that is saved into the E_all list
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
@@ -1057,9 +1063,11 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) 
     dev.off()
     
   } else if (saveas=="svgpng") {
-    svglite(ptp, bg = bg, width = width, height = height)
+    svglite(ptp, bg = bg, width = width, height = height)#, pointsize = 200, scaling = 1)
     print(AE)
     dev.off()
+    #ptp_new <- str_split(ptp, "/")[[1]]
+    #ggsave(ptp_new[length(ptp_new)], plot = AE, path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"), width = width, height = height, units = "in")
     
     png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = bg, 
         width = width, height = height, units = "in", res = respng)
