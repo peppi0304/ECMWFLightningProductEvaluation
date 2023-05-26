@@ -84,11 +84,12 @@ plot_map <- function(ptd, ptp, leadtime,
   eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR", "CNTR_RG_01M_2020_4326-polygon.shp")
   eu <- st_read(eu, quiet = TRUE)
   eu <- st_geometry(eu)
-  # Test rectangle
-  #eu[[13]][[1]][[1]] <- matrix(c(  12,14,14,12,12,   46,46,47,47,46), ncol = 2) + 0.01
+  sf_use_s2(FALSE)
+  #st_crs(eu) <- 4326
   
   # Title of the legend
   legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
+  #legend_title <- ""
   
   # Get corresponding title and paths for reading the the aggregated data,
   # making a title and saving the plot
@@ -179,6 +180,11 @@ plot_map <- function(ptd, ptp, leadtime,
   scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
   scale_limits_y <- c(min(x$latitude) - 0.1, max(x$latitude))
   
+  eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
+                      ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
+  # Test rectangle
+  #eu[[10]][[1]][[2]] <- matrix(c(  12,14,14,12,12,   45,45,47,47,45), ncol = 2) #+ 0.05
+
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
@@ -186,27 +192,23 @@ plot_map <- function(ptd, ptp, leadtime,
     binned_scale(aesthetics = "fill",
                  scale_name = "stepsn",
                  palette = function(x) col,
-                 name = legend_title,
+                 #name = legend_title,
                  breaks = breaks[-c(1,length(breaks))],
                  limits = c(breaks[1], breaks[length(breaks)]),
                  show.limits = TRUE,
                  guide = "colorsteps",
                  # labels function gets called two times because of show.limits = TRUE
                  labels = ~lab(.x, quants, breaks, rnd),#[c(-1, -8)], #aquants[c(-1,-2, -7, -8)],#~lab(.x, aquants, breaks, rnd)# aquants[c(-1, -8)]#~ lab(.x, aquants, breaks, rnd) #~ lab(.x, rnd) # as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
-                 na.value = "black"
+                 na.value = "black",
                  ) + 
     geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
-    #geom_point(data = data.frame(x = c(min(x$longitude), max(x$longitude),
-    #                                   min(x$longitude), max(x$longitude)),
-    #                             y = c(min(x$latitude), max(x$latitude),
-    #                                   max(x$latitude), min(x$latitude))),
-    #           aes(x = x, y = y), size = 1, shape = 4) +
-    scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
+    scale_x_continuous(name = "Longitude", breaks = scale_breaks_x, # Longitude
                        limits = scale_limits_x, 
                        expand = c(0, 10^-12)) + # 1/9, 0
-    scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
+    scale_y_continuous(name = "Latitude", breaks = scale_breaks_y, # Latitude
                        limits = scale_limits_y, 
-                       expand = c(0, 10^-12))
+                       expand = c(0, 10^-12)) +
+    theme(legend.position = "none")
   
   
   
@@ -253,7 +255,7 @@ plot_map <- function(ptd, ptp, leadtime,
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
-                   name = legend_title,
+                   name = "",
                    breaks = breaks[-c(1,length(breaks))],
                    limits = c(breaks[1], breaks[length(breaks)]),
                    show.limits = TRUE, 
@@ -267,8 +269,17 @@ plot_map <- function(ptd, ptp, leadtime,
                          expand = c(0, 10^-12)) + # 1/9, 0
       scale_y_continuous(name = "", breaks = scale_breaks_y,
                          limits = scale_limits_y, 
-                         expand = c(0, 10^-12))
+                         expand = c(0, 10^-12)) + 
+      #geom_text(x = 17, y = 48.5, label = "Li") +
+      # , clip = 'off', expand = FALSE
+      coord_sf(xlim = scale_limits_x, ylim = scale_limits_y, clip = 'off', expand = FALSE) + # expand only works when sf s2 FALSE
+      annotation_custom(grob = text_grob(legend_title), ymin = 48.1, ymax = 48.5, xmin = 18.2, xmax = 18.5) +
+      theme(legend.position = "right") +
+      guides(fill = guide_bins(title.position = "bottom",
+                               reverse = TRUE, axis = TRUE, axis.colour = "black",
+                               keyheight = unit(6, "mm"), order = 5))
     
+    E_leg <- get_legend(E)
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
@@ -276,7 +287,7 @@ plot_map <- function(ptd, ptp, leadtime,
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
-                   name = legend_title,
+                   name = "",
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
                    show.limits = TRUE, 
@@ -290,30 +301,69 @@ plot_map <- function(ptd, ptp, leadtime,
                          expand = c(0, 10^-12)) + # 1/9, 0
       scale_y_continuous(name = "", breaks = scale_breaks_y,
                          limits = scale_limits_y, 
-                         expand = c(0, 10^-12))
+                         expand = c(0, 10^-12)) +
+      theme(legend.position = "right")  +
+      guides(fill = guide_bins(title.position = "bottom",
+                               reverse = TRUE, axis = TRUE, axis.colour = "black",
+                               keyheight = unit(6/10*7, "mm"), order = 5))
     
+    E_leg_diff <- get_legend(E_diff)
 
     # Save both plots into a list that is saved into the E_all list
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
+    rm(E, E_diff)
     
   }
+  
+  #leg <- gtable_combine(E_leg, E_leg_diff)
+  leg <- cbind(E_leg, E_leg_diff)
   
   #pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
   pdf_plot <- rectGrob(gp = gpar(col = NA))
   
   # Currently only necessary because the second plot is empty
-  plot_list <- list(A = A, pdf_plot = pdf_plot, #  pdf_plot = pdf_plot    asdf = rectGrob(gp=gpar(col=NA))
-                    E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
-                    E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
-                    E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
+  #plot_list <- list(A = A, pdf_plot = pdf_plot, #  pdf_plot = pdf_plot    asdf = rectGrob(gp=gpar(col=NA))
+  #                  E1 = E_all[[1]]$E, E1_diff = E_all[[1]]$E_diff,
+  #                  E2 = E_all[[2]]$E, E2_diff = E_all[[2]]$E_diff,
+  #                  E3 = E_all[[3]]$E, E3_diff = E_all[[3]]$E_diff)
+  
+  pl1 <- ggarrange(A, E_all[[1]]$E, E_all[[2]]$E, E_all[[3]]$E,
+                   labels = c("ALDIS",
+                              "ECMWF +0 day",
+                              "ECMWF +1 day",
+                              "ECMWF +2 day"),
+                   vjust = 0,
+                   nrow = 4, ncol = 1,
+                   common.legend = TRUE, legend = "none")
+  pl2 <- ggarrange(pdf_plot, E_all[[1]]$E_diff, E_all[[2]]$E_diff, E_all[[3]]$E_diff,
+                  labels = c("Density plot",
+                             "ECMWF - ALDIS +0 day",
+                             "ECMWF - ALDIS +1 day",
+                             "ECMWF - ALDIS +2 day"),
+                  vjust = 0,
+                  nrow = 4, ncol = 1,
+                  common.legend = TRUE, legend = "none")
+  
+  
   
   # Make a combined plot of all the created plots
-  AE <- ggarrange(plotlist = plot_list,
-                  labels = c("ALDIS", "Density plot",
-                             "ECMWF +0 day","ECMWF - ALDIS +0 day",
-                             "ECMWF +1 day","ECMWF - ALDIS +1 day",
-                             "ECMWF +2 day","ECMWF - ALDIS +2 day"),
-                  nrow = 4, ncol = 2)
+  #AE <- ggarrange(plotlist = plot_list,
+  #                labels = c("ALDIS", "Density plot",
+  #                           "ECMWF +0 day","ECMWF - ALDIS +0 day",
+  #                           "ECMWF +1 day","ECMWF - ALDIS +1 day",
+  #                           "ECMWF +2 day","ECMWF - ALDIS +2 day"),
+  #                vjust = 0,
+  #                nrow = 4, ncol = 2,
+  #                common.legend = TRUE, legend = "right",
+  #                legend.grob = leg)
+  
+  AE <- ggarrange(pl1, ggarrange(pdf_plot, ggarrange(leg), pdf_plot, pdf_plot, nrow = 4, ncol = 1), pl2,
+                  nrow = 1, ncol = 3,
+                  widths = c(4, 1, 4))#, #%>%
+    #gridExtra::grid.arrange(leg, heights = unit(c(100, 100), "mm"))
+                  #common.legend = TRUE, legend = "right",
+                  #legend.grob = leg)
+  #AE <- grid.arrange()
   
   # Get title and path to plot from the title_path_maker variable
   title <- tpm$title
@@ -332,7 +382,7 @@ plot_map <- function(ptd, ptp, leadtime,
   # Save the plot
   save_plot(AE, ptp, width, height, saveas = saveas, bg = color_bg)
   
-  # Put plot the shole plot into a list AE and return it
+  # Put plot the hole plot into a list AE and return it
   plot_list <- list(AE = AE)
   return(plot_list)
 }
