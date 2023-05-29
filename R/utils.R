@@ -163,22 +163,28 @@ plot_map <- function(ptd, ptp, leadtime,
                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
   
   # Title of the legend
-  legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
+  legend_title <- quote("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   
   # Several settings for the plots
   sep <- 0 #0.03 #.03
-  rnd <- 2
+  rnd_legend <- 2
+  rnd_sum <- 0
   text_size <- 15
-  color_bg <- "grey50" #  "#FFFFFF" # "grey50"
-  color_grid <- NA#"gray50" # The lower the number the darker
-  color_border <- "gray70"
+  color_bg <- "gray50" #  "#FFFFFF" # "gray50"
+  color_grid <- NA #"gray50" # The lower the number the darker
+  color_border <- "black"#"gray70"
   color_border_diff <- "gray30"
   color_na_value <- "black"
+  color_grid_breaks <- "gray30"
+  color_grid_breaks_diff <- "gray70"
   height_legend <- 6
   width_border <- .5
-  plot_margin_top <- 4
+  plot_margin_top <- 2
+  plot_margin_right <- 4.5
   d_long <- 0.05
   d_lat <- -0.05
+  set_sum_xxyy <- c(15.8, 16, 49.75, 50.3) # xmin, xmax, ymin, ymax
+  set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude) + 0.1)
   scale_breaks_y <- c(min(x$latitude) - 0.1, seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
@@ -202,9 +208,39 @@ plot_map <- function(ptd, ptp, leadtime,
                 scale_y_continuous(name = "", breaks = scale_breaks_y,
                                    limits = scale_limits_y,
                                    expand = c(0, 10^-12)))
+  
+  
+  
+  sum_plots <- function(a, c, xxyy, rnd_sum, text_size, b = quote(" \U000026A1 ")) {
+    return(list(
+      
+      coord_sf(xlim = scale_limits_x,
+                         ylim = scale_limits_y,
+                         clip = 'off', expand = FALSE),
+      
+      annotation_custom(grob = text_grob(eval((substitute(
+        expression(a * b * c), list(a = round(sum(a), rnd_sum),
+                                    b = quote(" \U000026A1 "),
+                                    c = c)) )),
+        size = text_size),
+        xmin = xxyy[1], xmax = xxyy[2],
+        ymin = xxyy[3], ymax = xxyy[4])
+      
+      ))
+      
+  }
+  
+  set_sum_plots_A <- sum_plots(x[["aldis"]],
+                               set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
+
+  
+  
   set <- list(theme(legend.position = "right",
-                    plot.margin = grid::unit(c(plot_margin_top, 0, 0, 0), "mm"),
-                    text = element_text(size = text_size)))
+                    plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
+                    text = element_text(size = text_size, color = "black"),
+                    panel.background = element_rect(fill = NA, color = NA),
+                    panel.ontop = TRUE,
+                    axis.text = element_text(color = "black")))
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
@@ -218,12 +254,14 @@ plot_map <- function(ptd, ptp, leadtime,
                  show.limits = TRUE,
                  guide = "colorsteps",
                  # labels function gets called two times because of show.limits = TRUE
-                 labels = ~ lab(.x, quants, breaks, rnd),#[c(-1, -8)], #aquants[c(-1,-2, -7, -8)],#~lab(.x, aquants, breaks, rnd)# aquants[c(-1, -8)]#~ lab(.x, aquants, breaks, rnd) #~ lab(.x, rnd) # as.character(round(c(0,quants), rnd)) #c("1.33","2","3","4","5","6","7") #c("1","2","3","4","5")) + #as.character(c(0, 0, quants, max(xdata[[1]]$xx$ecmwf)))
+                 labels = ~ lab(.x, quants, breaks, rnd_legend),
                  na.value = color_na_value,
                  ) + 
     geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
+    set +
     set_A +
-    set
+    set_sum_plots_A +
+    theme(panel.grid.major = element_line(color = color_grid_breaks))
   
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
@@ -261,13 +299,19 @@ plot_map <- function(ptd, ptp, leadtime,
       warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")
     }
     
-    if (i==1) {
-      set_legend_name <- list(coord_sf(xlim = scale_limits_x,
-                                       ylim = scale_limits_y,
-                                       clip = 'off', expand = FALSE),
-                              annotation_custom(grob = text_grob(legend_title),
-                                                ymin = 48.1, ymax = 48.5,
-                                                xmin = 18.2, xmax = 18.5))
+    set_sum_plots_E <- sum_plots(
+      x[[sprintf("E%02d", all_leadtimes[i])]],
+      set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
+    
+    set_sum_plots_E_diff <- sum_plots(
+      x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
+      set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
+    
+    if (i == 1) {
+      set_legend_name <- list(annotation_custom(
+        grob = text_grob(legend_title, size = text_size),
+        ymin = 48.2, ymax = 48.5,
+        xmin = 18.2, xmax = 18.5))
     } else {set_legend_name <- list()}
     
     # Make ECMWF plots with the quantiles of ALDIS
@@ -281,15 +325,17 @@ plot_map <- function(ptd, ptp, leadtime,
                    limits = c(breaks[1], breaks[length(breaks)]),
                    show.limits = TRUE, 
                    guide = "colorsteps",
-                   labels = ~ lab(.x, quants, breaks, rnd),
+                   labels = ~ lab(.x, quants, breaks, rnd_legend),
                    na.value = color_na_value) +
       geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
       set +
       set_E +
+      set_sum_plots_E +
       set_legend_name +
       guides(fill = guide_bins(title.position = "bottom",
                                reverse = TRUE, axis = TRUE, axis.colour = "black",
-                               keyheight = unit(height_legend, "mm")))
+                               keyheight = unit(height_legend, "mm"))) +
+      theme(panel.grid.major = element_line(color = color_grid_breaks))
     
     E_leg <- get_legend(E)
     
@@ -304,14 +350,16 @@ plot_map <- function(ptd, ptp, leadtime,
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
                    show.limits = TRUE, 
                    guide = "colorsteps",
-                   labels = ~ lab(.x, quants_diff, breaks_diff, rnd), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
+                   labels = ~ lab(.x, quants_diff, breaks_diff, rnd_legend), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
                    na.value = color_na_value) +
       geom_sf(data = eu, fill = NA, color = color_border_diff, linewidth = width_border) +
       set +
       set_E +
+      set_sum_plots_E_diff +
       guides(fill = guide_bins(title.position = "bottom",
                                reverse = TRUE, axis = TRUE, axis.colour = "black",
-                               keyheight = unit(height_legend/10*7, "mm")))
+                               keyheight = unit(height_legend/10*7, "mm"))) +
+      theme(panel.grid.major = element_line(color = color_grid_breaks_diff))
     
     E_leg_diff <- get_legend(E_diff)
 
@@ -326,44 +374,33 @@ plot_map <- function(ptd, ptp, leadtime,
   
   #pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
   pdf_plot <- rectGrob(gp = gpar(col = NA))
-  #empty_plot <- rectGrob(gp = gpar(col = NA))
+  
   empty_plot <- ggarrange(gtable(unit(1,"mm"), unit(1,"mm")))
   plot_heights <- c(0.03, 1, 1, 1, 1)
-  
-  pl1 <- ggarrange(empty_plot, A, E_all[[1]]$E, E_all[[2]]$E, E_all[[3]]$E,
-                   labels = c("",
-                              "ALDIS",
-                              "ECMWF +0 day",
-                              "ECMWF +1 day",
-                              "ECMWF +2 day"),
-                   vjust = 0,
-                   nrow = 5, ncol = 1,
-                   heights = plot_heights,
-                   common.legend = TRUE, legend = "none")
-  pl2 <- ggarrange(empty_plot, pdf_plot, E_all[[1]]$E_diff, E_all[[2]]$E_diff, E_all[[3]]$E_diff,
-                  labels = c("",
-                             "Density plot",
-                             "ECMWF - ALDIS +0 day",
-                             "ECMWF - ALDIS +1 day",
-                             "ECMWF - ALDIS +2 day"),
-                  vjust = 0,
-                  nrow = 5, ncol = 1,
-                  heights = plot_heights,
-                  common.legend = TRUE, legend = "none")
-  
-  AE <- ggarrange(pl1,
-                  ggarrange(empty_plot, empty_plot, ggarrange(leg), empty_plot, empty_plot,
-                            nrow = 5, ncol = 1, heights = plot_heights),
-                  pl2,
-                  nrow = 1, ncol = 3,
-                  widths = c(4, 1, 4))
+  plot_width <- 4.9
+  label_x_indent <- 0.11
 
+  AE <- ggarrange(empty_plot, empty_plot, empty_plot,
+                  A, empty_plot, pdf_plot,
+                  E_all[[1]]$E, ggarrange(leg), E_all[[1]]$E_diff,
+                  E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff,
+                  E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff,
+                  labels = c("", "", "",
+                             "ALDIS", "", "Density plot",
+                             "ECMWF +0 day", "", "ECMWF - ALDIS +0 day",
+                             "ECMWF +1 day", "", "ECMWF - ALDIS +1 day",
+                             "ECMWF +2 day", "", "ECMWF - ALDIS +2 day"),
+                  nrow = 5, ncol = 3,
+                  heights = plot_heights,
+                  widths = c(plot_width, 1, plot_width), legend = "none",
+                  label.x = label_x_indent, hjust = 0,
+                  vjust = 0, font.label = list(size = text_size))
   
   # Get title and path to plot from the title_path_maker variable
   title <- tpm$title
   ptp <- tpm$ptp
   # Add title to figure
-  AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = 14))
+  AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = text_size))
   
   # Get width and height for save_plot
   ratio1plt <- 10/7.10 # ratio of length over height of 1 plot
@@ -929,7 +966,7 @@ calc_area_loop <- function(df, ptd) {
 #' @param month Month over which data should be aggregated over.
 #' @param output 
 #'
-#' @return Return aggregated data.
+#' @return Return aggregated data of length 4361 (89 longitudes and 49 latitudes).
 #' @export
 #'
 #' @examples
@@ -1135,6 +1172,8 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) 
 #' @param delta gridsize in degreees that the data is
 #'
 #' @return Area for each longitude and latitude pair
+#' 
+#' @author Thorsten Simon
 #'
 #' @examples
 calc_area <- function(data, delta = .1) {
