@@ -170,7 +170,7 @@ plot_map <- function(ptd, ptp, leadtime,
   rnd_legend <- 2
   rnd_sum <- 0
   text_size <- 15
-  color_bg <- "gray50" #  "#FFFFFF" # "gray50"
+  color_bg <- "#FFFFFF" #  "#FFFFFF" # "gray50"
   color_grid <- NA #"gray50" # The lower the number the darker
   color_border <- "black"#"gray70"
   color_border_diff <- "gray30"
@@ -183,8 +183,13 @@ plot_map <- function(ptd, ptp, leadtime,
   plot_margin_right <- 4.5
   d_long <- 0.05
   d_lat <- -0.05
-  set_sum_xxyy <- c(15.8, 16, 49.75, 50.3) # xmin, xmax, ymin, ymax
+  set_yy <- c(49.75, 50.3)
+  set_sum_xxyy <- c(15.8, 16, set_yy) # xmin, xmax, ymin, ymax
   set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  set_leadtime_xxyy1 <- c(10.5, 11.5, set_yy)
+  set_leadtime_xxyy2 <- c(13.5, 14.5, set_yy)
+  set_leadtime_xxyy1_diff <- c(11.5, 12.5, set_yy)
+  set_leadtime_xxyy2_diff <- c(13.5, 14.5, set_yy)
   scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude) + 0.1)
   scale_breaks_y <- c(min(x$latitude) - 0.1, seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
@@ -194,6 +199,39 @@ plot_map <- function(ptd, ptp, leadtime,
                       ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
   # Test rectangle
   #eu[[10]][[1]][[2]] <- matrix(c(  12,14,14,12,12,   45,45,47,47,45), ncol = 2) #+ 0.05
+  
+  sum_plots <- function(scale_limits_x, scale_limits_y,
+                        a, c, rnd_sum, text_size,
+                        set_sum_xxyy, leadtime,
+                        set_leadtime_xxyy1, set_leadtime_xxyy2,
+                        b = quote(" \U000026A1 ") ) {
+    return(list(
+      
+      coord_sf(xlim = scale_limits_x,
+               ylim = scale_limits_y,
+               clip = 'off', expand = FALSE),
+      
+      annotation_custom(grob = text_grob(eval((substitute(
+        expression(a * b * c), list(a = round(sum(a), rnd_sum),
+                                    b = b,
+                                    c = c)) )),
+        size = text_size),
+        xmin = set_sum_xxyy[1], xmax = set_sum_xxyy[2],
+        ymin = set_sum_xxyy[3], ymax = set_sum_xxyy[4]),
+      
+      annotation_custom(grob = text_grob(sprintf("%2d to %2d UTC",
+                                            leadtime-6, leadtime),
+                                         size = text_size),
+                        xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
+                        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4]),
+      
+      annotation_custom(grob = text_grob(sprintf("(+%2d to +%2d)",
+                                                 leadtime-6, leadtime),
+                                         size = text_size),
+                        xmin = set_leadtime_xxyy2[1], xmax = set_leadtime_xxyy2[2],
+                        ymin = set_leadtime_xxyy2[3], ymax = set_leadtime_xxyy2[4])
+      
+    ))}
   
   set_A <- list(scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
                                    limits = scale_limits_x,
@@ -209,38 +247,18 @@ plot_map <- function(ptd, ptp, leadtime,
                                    limits = scale_limits_y,
                                    expand = c(0, 10^-12)))
   
-  
-  
-  sum_plots <- function(a, c, xxyy, rnd_sum, text_size, b = quote(" \U000026A1 ")) {
-    return(list(
-      
-      coord_sf(xlim = scale_limits_x,
-                         ylim = scale_limits_y,
-                         clip = 'off', expand = FALSE),
-      
-      annotation_custom(grob = text_grob(eval((substitute(
-        expression(a * b * c), list(a = round(sum(a), rnd_sum),
-                                    b = quote(" \U000026A1 "),
-                                    c = c)) )),
-        size = text_size),
-        xmin = xxyy[1], xmax = xxyy[2],
-        ymin = xxyy[3], ymax = xxyy[4])
-      
-      ))
-      
-  }
-  
-  set_sum_plots_A <- sum_plots(x[["aldis"]],
-                               set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
-
-  
-  
   set <- list(theme(legend.position = "right",
                     plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
                     text = element_text(size = text_size, color = "black"),
                     panel.background = element_rect(fill = NA, color = NA),
                     panel.ontop = TRUE,
                     axis.text = element_text(color = "black")))
+  
+  set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
+                               x[["aldis"]], set_sum_unit, rnd_sum, text_size,
+                               set_sum_xxyy, leadtime,
+                               set_leadtime_xxyy1, set_leadtime_xxyy2,
+                               b = quote(" \U00002607 "))
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
@@ -292,20 +310,23 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[10] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[11] ~ 9)
     
     if (any( x[[sprintf("E%02d", all_leadtimes[i])]] > quants[length(quants)] )) {
-      warning("ECMWF data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")
-    }
+      warning("ECMWF data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
     if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
-      warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")
-    }
+      warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
-    set_sum_plots_E <- sum_plots(
-      x[[sprintf("E%02d", all_leadtimes[i])]],
-      set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
+    set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
+                                 x[[sprintf("E%02d", all_leadtimes[i])]],
+                                 set_sum_unit, rnd_sum, text_size,
+                                 set_sum_xxyy, leadtime,
+                                 set_leadtime_xxyy1, set_leadtime_xxyy2)
     
-    set_sum_plots_E_diff <- sum_plots(
-      x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
-      set_sum_unit, set_sum_xxyy, rnd_sum, text_size)
+    set_sum_plots_E_diff <- sum_plots(scale_limits_x, scale_limits_y,
+                                      x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
+                                      set_sum_unit, rnd_sum, text_size,
+                                      set_sum_xxyy, leadtime,
+                                      set_leadtime_xxyy1_diff,
+                                      set_leadtime_xxyy2_diff)
     
     if (i == 1) {
       set_legend_name <- list(annotation_custom(
@@ -788,6 +809,39 @@ plot_histo_hovm <- function(ptd, ptp) {
 }
 
 
+
+
+number_of_days <- function(year, season = NULL, month = NULL) {
+  # Check if only one of the two season or month is selected for aggregating the data
+  if (all(!is.null(season), !is.null(month))) {
+    stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
+  }
+  
+  dates <- seq( as.Date(sprintf("%d-01-01", year[1])), as.Date(sprintf("%d-12-31", year[2])), by = 1)
+  x <- data.frame(dates = dates,
+                  year = as.numeric(format(dates, format = "%Y")),
+                  month = as.numeric(format(dates, format = "%m")),
+                  day = as.numeric(format(dates, format = "%d")))
+  
+  year_seq <- seq(year[1], year[2], 1)
+  
+  x <- x %>%
+    mutate(season = case_when(month <=2 | month == 12 ~ 1,
+                              month >2 & month <= 5 ~ 2,
+                              month >5 & month <= 8 ~ 3,
+                              month >8 & month <= 11 ~ 4))
+
+  if (any(season<=4 & season>=1)) {
+    nod <- length(which(x$season %in% season & x$year %in% year_seq))
+  } else if (any(month<=12 & month>=1)) {
+    nod <- length(which(x$month %in% month & x$year %in% year_seq))
+  } else if (all(is.null(season), is.null(month))) {
+    nod <- length(which(x$year %in% year_seq))
+  } else {
+    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")}
+  
+  return(nod)
+}
 
 
 
