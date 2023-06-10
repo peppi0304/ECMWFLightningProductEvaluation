@@ -183,13 +183,15 @@ plot_map <- function(ptd, ptp, leadtime,
   plot_margin_right <- 4.5
   d_long <- 0.05
   d_lat <- -0.05
+  set_axis_title <- 0.77
   set_yy <- c(49.75, 50.3)
-  set_sum_xxyy <- c(15.8, 16, set_yy) # xmin, xmax, ymin, ymax
+  set_sum_xxyy <- c(16.2, 16.4, set_yy) # xmin, xmax, ymin, ymax
   set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  set_leadtime_xxyy1 <- c(10.5, 11.5, set_yy)
-  set_leadtime_xxyy2 <- c(13.5, 14.5, set_yy)
-  set_leadtime_xxyy1_diff <- c(11.5, 12.5, set_yy)
-  set_leadtime_xxyy2_diff <- c(13.5, 14.5, set_yy)
+  set_delta <- 1.1
+  set_leadtime_xxyy1 <- c(9.7 + set_delta, 10.7 + set_delta, set_yy) # c(10.5, 11.5, set_yy)
+  set_leadtime_xxyy2 <- c(11.4 + set_delta, 12.4 + set_delta, set_yy) # c(13.5, 14.5, set_yy)
+  set_leadtime_xxyy1_diff <- c(11.9, 12.9, set_yy) # c(11.5, 12.5, set_yy)
+  set_leadtime_xxyy2_diff <- c(13.6, 14.6, set_yy) # c(13.5, 14.5, set_yy)
   scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude) + 0.1)
   scale_breaks_y <- c(min(x$latitude) - 0.1, seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
@@ -219,13 +221,13 @@ plot_map <- function(ptd, ptp, leadtime,
         xmin = set_sum_xxyy[1], xmax = set_sum_xxyy[2],
         ymin = set_sum_xxyy[3], ymax = set_sum_xxyy[4]),
       
-      annotation_custom(grob = text_grob(sprintf("%2d to %2d UTC",
+      annotation_custom(grob = text_grob(sprintf("%02d to %02d UTC",
                                             leadtime-6, leadtime),
                                          size = text_size),
                         xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
                         ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4]),
       
-      annotation_custom(grob = text_grob(sprintf("(+%2d to +%2d)",
+      annotation_custom(grob = text_grob(sprintf("(+%02d to +%02dh)",
                                                  leadtime-6, leadtime),
                                          size = text_size),
                         xmin = set_leadtime_xxyy2[1], xmax = set_leadtime_xxyy2[2],
@@ -252,7 +254,8 @@ plot_map <- function(ptd, ptp, leadtime,
                     text = element_text(size = text_size, color = "black"),
                     panel.background = element_rect(fill = NA, color = NA),
                     panel.ontop = TRUE,
-                    axis.text = element_text(color = "black")))
+                    axis.text = element_text(color = "black"),
+                    axis.title.x = element_text(hjust = set_axis_title)))
   
   set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
@@ -393,13 +396,13 @@ plot_map <- function(ptd, ptp, leadtime,
   #leg <- gtable_combine(E_leg, E_leg_diff)
   leg <- cbind(E_leg, E_leg_diff)
   
-  #pdf_plot <- plot_pdf(ptd, leadtime, year, season, month)
-  pdf_plot <- rectGrob(gp = gpar(col = NA))
+  pdf_plot <- plot_pdf(ptd, leadtime, year, season, month, text_size)
+  #pdf_plot <- rectGrob(gp = gpar(col = NA))
   
   empty_plot <- ggarrange(gtable(unit(1,"mm"), unit(1,"mm")))
   plot_heights <- c(0.03, 1, 1, 1, 1)
   plot_width <- 4.9
-  label_x_indent <- 0.11
+  label_x_indent <- 0.11 #0.11
 
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
                   A, empty_plot, pdf_plot,
@@ -441,15 +444,17 @@ plot_map <- function(ptd, ptp, leadtime,
 
 
 
-plot_pdf <- function(ptd, leadtime, year, season, month) {
+plot_pdf <- function(ptd, leadtime, year, season, month, text_size) {
   
   ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
   leadtime <- 24
   year <- c(2019, 2022)
   season <- NULL
   month <- NULL
+  text_size <- 15
   
-  legend_title <- expression("Li "*"(10 km)"^-2*"day"^-1)
+  legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  
   
   fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
   if (file.exists(fp)) {
@@ -473,144 +478,39 @@ plot_pdf <- function(ptd, leadtime, year, season, month) {
     stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
   }
   
-  #width <- 6*10/7.10
-  #height <- 2
-  #dev.new(width = width, height = height)
-  #col <- c("#F8766D", "#7CAE00", "#00BFC4", "#C77CFF")
-  
-  # First way of plotting with base R
-  #dA <- density(df$aldis, adjust = 1, bw = 100, from = 0)
-  #d1 <- density(df[,8], adjust = 1, bw = 100, from = 0)
-  #d2 <- density(df[,9], adjust = 1, bw = 100, from = 0)
-  #d3 <- density(df[,10], adjust = 1, bw = 100, from = 0)
-  
-  #plot(dA, log = "y", xaxs = "i", col = col[1], main = "", xlab = legend_title)#, xlim = c(0,200), ylim = c(10^-4, 10^-2)) # xlim = c(1.99*10^2, 2500)
-  #lines(d1, col = col[2])
-  #lines(d2, col = col[3])
-  #lines(d3, col = col[4])
-  #grid(NULL, NULL, col = "grey50")
-  #legend("topright", c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day"), fill = col)
-  
-  #pdf_plot <- recordPlot()
-  #plot.new()
-  
-  
-  
-  
-  #from <- -1
-  #to <- 5
-  
-  #scientific(length(which(df$aldis>=from & df$aldis<to)), digits = 4)
-  #scientific(length(which(df[,8]>=from & df[,8]<to)), digits = 4)
-  #scientific(length(which(df[,9]>=from & df[,9]<to)), digits = 4)
-  #scientific(length(which(df[,10]>=from & df[,10]<to)), digits = 4)
-  
-  #length(which(df$aldis<0))
-  #length(which(df[,8]<0))
-  #length(which(df[,9]<0))
-  #length(which(df[,10]<0))
-  #length(which(df$E66<0 & df$E66 >-10^-5))
-  
-  
-  
-  
-  sum(df[ df$year==2019 & df[,8]<0 ,8])
-  sum(df[ df$year==2019 & df[,8]>=0 ,8])
-  
-  sum(df[ df$year==2019 & df[,9]<0 ,9])
-  sum(df[ df$year==2019 & df[,9]>=0 ,9])
-  
-  sum(df[ df$year==2019 & df[,10]<0 ,10])
-  sum(df[ df$year==2019 & df[,10]>=0 ,10])
-  
-  
-  
-  
-  sum(df[ df$year==2020 & df[,8]<0 ,8])
-  sum(df[ df$year==2020 & df[,8]>=0 ,8])
-  
-  sum(df[ df$year==2020 & df[,9]<0 ,9])
-  sum(df[ df$year==2020 & df[,9]>=0 ,9])
-  
-  sum(df[ df$year==2020 & df[,10]<0 ,10])
-  sum(df[ df$year==2020 & df[,10]>=0 ,10])
-  
-  
-  
-
-  sum(df[ df$year==2021 & df[,8]<0 ,8])
-  sum(df[ df$year==2021 & df[,8]>=0 ,8])
-  
-  sum(df[ df$year==2021 & df[,9]<0 ,9])
-  sum(df[ df$year==2021 & df[,9]>=0 ,9])
-  
-  sum(df[ df$year==2021 & df[,10]<0 ,10])
-  sum(df[ df$year==2021 & df[,10]>=0 ,10])
-  
-  
-  
-  
-  sum(df[ df$year==2022 & df[,8]<0 ,8])
-  sum(df[ df$year==2022 & df[,8]>=0 ,8])  
-  
-  sum(df[ df$year==2022 & df[,9]<0 ,9])
-  sum(df[ df$year==2022 & df[,9]>=0 ,9])
-  
-  sum(df[ df$year==2022 & df[,10]<0 ,10])
-  sum(df[ df$year==2022 & df[,10]>=0 ,10])
-  
-  
+  max <- 10^6
   
   
   # Second way of plotting with ggplot
   dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]), string = rep(c("a", "e1", "e2","e3") , each = length(df$aldis)) )
   
-  pdf_plot <- ggplot(dat, aes(x = aeee, fill = string)) + #, aes(x = aeee, color = string)
+  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) + #, aes(x = aeee, color = string)
     #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
-    #geom_line(stat = "density", adjust = 1, bw = 100, trim = FALSE) +
-    #labs(x = legend_title) +
-    geom_histogram(color="black", position = "identity", alpha = 0.2,
-                   breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
-    scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
+    geom_line(stat = "density",
+              adjust = 1, bw = 100, trim = FALSE) +
+    #geom_histogram(color="black", position = "identity", alpha = 0.2,
+    #               breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
+    #scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
     #labs(fill = )
-    #scale_fill_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
-    scale_y_continuous(trans = "log10", n.breaks = 5) +
-    scale_x_continuous(limits = c(0,200))#trans = "log10")
-    
-  
-  
-  #ggplot() +
-  #  geom_density(aes(x = df$aldis), adjust = 1, bw = 100) + 
-  #  geom_density(aes(x = df[,8]), adjust = 1, bw = 100) +
-  #  geom_density(aes(x = df[,9]), adjust = 1, bw = 100) +
-  #  geom_density(aes(x = df[,10]), adjust = 1, bw = 100, trim = TRUE) +
-  #  scale_y_continuous(trans = "log10")
-  
-  
-  
-  
-  
-  
-  
-  
-  #plot(df[,8], qnorm(df[,8]))
-  #hist(df[,8])#, prob = TRUE)
-  #hist(df[,8][df[,8]>10^2])
-  #hist(df[,8]-df$aldis)
-  
-  #plot(density(df[,8][df[,8]>10^2], bw = "sj"), xlim = c(1.99*10^2, 2500), ylim= c(0, 0.02))
-  
-  #plot(density(df[,8][df[,8]>10^1]),)
-  #plot(density(df[,8], bw = "sj"), ylim = c(0,0.02))
-  #plot(density(df[,8], bw = 100), log = "y", xlim = c(0,2500))
-  #plot(density(df[,8]-df$aldis))
-  
-  
-  
+    scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
+    scale_x_continuous(name = legend_title,
+                       limits = c(0, quantile(dat$aeee, probs = c(1-1/max))[[1]])) + # + # limits = c(0,2000))#trans = "log10")
+    scale_y_continuous(limits = c(1/max/100, 10^-2), n.breaks = 5, trans = "log10") +#, limits = c(10^-8, 10^-2), expand = c(0, 0)) #+ # trans = "log10", limits = c(10^-8, 10^-2),
+    theme(legend.position = "right",
+          #plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
+          text = element_text(size = text_size, color = "black"),
+          panel.background = element_rect(fill = NA, color = NA),
+          panel.ontop = TRUE,
+          axis.text = element_text(color = "black"),
+          panel.grid.major = element_line(color = "black")
+          #axis.title.x = element_text(hjust = set_axis_title)
+          )
   
   return(pdf_plot)
   
 }
+
+
 
 
 # Plots Histogram and Hovmoeller plot for Ecmwf data
@@ -629,36 +529,6 @@ plot_histo_hovm <- function(ptd, ptp) {
     }
     
   }
-  
-#  i <- 6
-  
-#  asd <- sprintf("L%d", i)
-#  df_new <- data.frame()
-  #
-
-#  df6 <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (6 -6), 6)))
-#  df12 <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (12 -6), 12)))
-#  df18 <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (18 -6), 18)))
-#  df24 <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (24 -6), 24)))
-#  df_all<- cbind(df6,df12, df18, df24)
-#  
-#  df_agg <- aggregate(cbind(E06,E12,E18,E24,E30,E36,E42,E48,E54,E60,E66,E72) ~ season, data = df_all, FUN = sum)
-#  
-#  df6_agg <- aggregate(cbind(E06, E30, E54)~ season, data = df6, FUN = sum)
-#  
-#  sums <- c(df_agg[1,2]+df_agg[1,2+4]+df_agg[1,2+8]
-#            df_agg[1,2+1]+df_agg[1,2+4+1]+df_agg[1,2+8+1],
-#            )
-#  
-#  
-#  
-#  sums <- c(
-#    df_agg[,2+0] + df_agg[1,2+4] + df_agg[1,2+8],
-#    df_agg[,3+0] + df_agg[2,3+4] + df_agg[2,3+8],
-#    df_agg[,4+0] + df_agg[3,4+4] + df_agg[3,4+8],
-#    df_agg[,5+0] + df_agg[4,5+4] + df_agg[4,5+8]
- # )
-  
   
   season_str <- c("DJF", "MAM", "JJA", "SON")
   season_index <- c(1,2,3,4)
@@ -719,27 +589,10 @@ plot_histo_hovm <- function(ptd, ptp) {
   
   sum(df_list$L18$season==1)/4361/4
   
-  #plot(c(0, 4), c(0, 24), type= "n", xlab = "", ylab = "")
-  #rect(xmin, ymin, xmax, ymax, density = -1, col = col_hovm)# rep(sequential_hcl(4, "Grays"), 4)) "Green"
-  
-  #axis()
-  
-  
-  ## 'Filled' boxes -- see also example(barplot) which may call legend(*, fill=)
-  #barplot(VADeaths)
-  #legend("topright", rownames(VADeaths), fill = gray.colors(nrow(VADeaths)))
   
   
   
-  #box()
-  #legend.scale( c(quants_sums[1],quants_sums[11]),
-  #              breaks = quants_sums,
-  #              axis.args = list(at= quants_sums, labels = as.character(quants_sums), las = 2),
-  #              # ,floor(max(vmat, na.rm = TRUE)*100)/100)
-  #              col = col_hovm_seq, horizontal = FALSE)
   
-  #Hovm <- recordPlot()
-  #plot.new()
   
   digits <- 2
   
@@ -842,6 +695,7 @@ number_of_days <- function(year, season = NULL, month = NULL) {
   
   return(nod)
 }
+
 
 
 
@@ -1000,6 +854,7 @@ calc_area_loop <- function(df, ptd) {
   
   return(area_df)
 }
+
 
 
 
