@@ -395,18 +395,21 @@ plot_map <- function(ptd, ptp, leadtime,
   
   #leg <- gtable_combine(E_leg, E_leg_diff)
   leg <- cbind(E_leg, E_leg_diff)
+  #leg <- E_leg
   
-  pdf_plot <- plot_pdf(ptd, leadtime, year, season, month, text_size)
+  pdf_plot <- plot_pdf(ptd, leadtime, year, season, month, text_size,
+                       plot_margin_top, plot_margin_right)
+  leg_pdf_plot <- get_legend(pdf_plot)
   #pdf_plot <- rectGrob(gp = gpar(col = NA))
   
-  empty_plot <- ggarrange(gtable(unit(1,"mm"), unit(1,"mm")))
+  empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
   plot_heights <- c(0.03, 1, 1, 1, 1)
   plot_width <- 4.9
   label_x_indent <- 0.11 #0.11
 
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
-                  A, empty_plot, pdf_plot,
-                  E_all[[1]]$E, ggarrange(leg), E_all[[1]]$E_diff,
+                  A, as_ggplot(leg_pdf_plot), pdf_plot, # empty_plot as_ggplot(leg_pdf_plot)
+                  E_all[[1]]$E, as_ggplot(leg), E_all[[1]]$E_diff,
                   E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff,
                   E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff,
                   labels = c("", "", "",
@@ -444,14 +447,17 @@ plot_map <- function(ptd, ptp, leadtime,
 
 
 
-plot_pdf <- function(ptd, leadtime, year, season, month, text_size) {
+plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
+                     plot_margin_top, plot_margin_right) {
   
-  ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
-  leadtime <- 24
-  year <- c(2019, 2022)
-  season <- NULL
-  month <- NULL
-  text_size <- 15
+  #ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
+  #leadtime <- 24
+  #year <- c(2019, 2022)
+  #season <- NULL
+  #month <- NULL
+  #text_size <- 15
+  #plot_margin_top <- 2
+  #plot_margin_right <- 4.5
   
   legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   
@@ -467,44 +473,60 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size) {
   
   if (any(season<=4 & season>=1)) {
     df <-  df[df$season %in% season & df$year %in% year_seq, ]
-    
   } else if (any(month<=12 & month>=1)) {
     df <- df[df$month %in% month & df$year %in% year_seq, ]
-    
   } else if (all(is.null(season), is.null(month))) {
     df <- df[df$year %in% year_seq, ]
-    
   } else {
     stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
   }
   
-  max <- 10^6
+  max <- 6
+  ymin_delta <- 2 # 0
   
+  breaks <- function(q) {
+    s <- seq(0, q, 250)
+    if (abs(s[length(s)]-q) < 150) {breaks <- c(s[-length(s)], q)}
+    else {breaks <- c(s, q)}
+    return(breaks)}
   
   # Second way of plotting with ggplot
   dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]), string = rep(c("a", "e1", "e2","e3") , each = length(df$aldis)) )
+  q <- ceiling(quantile(dat$aeee, probs = c(1-1*10^-max))[[1]])
   
   pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) + #, aes(x = aeee, color = string)
     #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
     geom_line(stat = "density",
-              adjust = 1, bw = 100, trim = FALSE) +
+              adjust = 1, bw = 100, trim = TRUE, linewidth = 0.7, alpha = 1) + # 0.7
     #geom_histogram(color="black", position = "identity", alpha = 0.2,
     #               breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
     #scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
     #labs(fill = )
     scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
     scale_x_continuous(name = legend_title,
-                       limits = c(0, quantile(dat$aeee, probs = c(1-1/max))[[1]])) + # + # limits = c(0,2000))#trans = "log10")
-    scale_y_continuous(limits = c(1/max/100, 10^-2), n.breaks = 5, trans = "log10") +#, limits = c(10^-8, 10^-2), expand = c(0, 0)) #+ # trans = "log10", limits = c(10^-8, 10^-2),
+                       breaks = breaks(q),
+                       limits = c(0, q),
+                       expand = c(0, 0)
+                       ) + # + # limits = c(0,2000))#trans = "log10")
+    scale_y_continuous(name = "Density",
+                       position = "right",
+                       breaks = 10^seq(-max-ymin_delta, -2, 1 ),
+                       limits = c(1*10^-max*10^-ymin_delta, 10^-2),
+                       trans = "log10",
+                       expand = c(0, 0)
+                       ) + #, limits = c(10^-8, 10^-2), expand = c(0, 0)) #+ # trans = "log10", limits = c(10^-8, 10^-2),
     theme(legend.position = "right",
-          #plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
+          plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 5, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
           panel.background = element_rect(fill = NA, color = NA),
-          panel.ontop = TRUE,
+          #panel.ontop = TRUE,
+          #panel.border = element_rect(linewidth = 1.5, fill = NA, color = "black"),
           axis.text = element_text(color = "black"),
-          panel.grid.major = element_line(color = "black")
+          panel.grid.major = element_line(linewidth = 0.5, color = "black")#,
+          #panel.grid.minor = element_line(linewidth = 0.3, color = "black")
           #axis.title.x = element_text(hjust = set_axis_title)
           )
+  
   
   return(pdf_plot)
   
@@ -788,10 +810,11 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   # Otherwise a new area_df.rds must be calculated.
   if ((all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
     area_loop <- area_df$area_loop
-
+    
   } else if (!(all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
     print("Area needs to be calculated first")
     area_df <- calc_area_loop(df, ptd)
+    area_loop <- area_df$area_loop
   }
 
   # Convert ALDIS data to same unit as ECMWF data so Lightnings of each grid-rectangle
