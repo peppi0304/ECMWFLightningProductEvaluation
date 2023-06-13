@@ -166,12 +166,12 @@ plot_map <- function(ptd, ptp, leadtime,
   legend_title <- quote("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   
   # Several settings for the plots
-  sep <- 0 #0.03 #.03
+  #sep <- 0 # Thickness of gridline #0.03 #.03
   rnd_legend <- 2
   rnd_sum <- 0
   text_size <- 15
   color_bg <- "#FFFFFF" #  "#FFFFFF" # "gray50"
-  color_grid <- NA #"gray50" # The lower the number the darker
+  #color_grid <- NA # Gridline color # NA #"gray50" # The lower the number the darker
   color_border <- "black"#"gray70"
   color_border_diff <- "gray30"
   color_na_value <- "black"
@@ -181,8 +181,8 @@ plot_map <- function(ptd, ptp, leadtime,
   width_border <- .5
   plot_margin_top <- 2
   plot_margin_right <- 4.5
-  d_long <- 0.05
-  d_lat <- -0.05
+  raster_hjust = 1 # d_long <- 0.05
+  raster_vjust = 0 # d_lat <- -0.05
   set_axis_title <- 0.77
   set_yy <- c(49.75, 50.3)
   set_sum_xxyy <- c(16.2, 16.4, set_yy) # xmin, xmax, ymin, ymax
@@ -207,6 +207,7 @@ plot_map <- function(ptd, ptp, leadtime,
                         set_sum_xxyy, leadtime,
                         set_leadtime_xxyy1, set_leadtime_xxyy2,
                         b = quote(" \U000026A1 ") ) {
+
     return(list(
       
       coord_sf(xlim = scale_limits_x,
@@ -237,17 +238,17 @@ plot_map <- function(ptd, ptp, leadtime,
   
   set_A <- list(scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
                                    limits = scale_limits_x,
-                                   expand = c(0, 10^-12)),
+                                   expand = c(0, 0)),
                 scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
                                    limits = scale_limits_y,
-                                   expand = c(0, 10^-12)))
+                                   expand = c(0, 0)))
   
   set_E <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
                                    limits = scale_limits_x,
-                                   expand = c(0, 10^-12)),
+                                   expand = c(0, 0)), # 10^-12
                 scale_y_continuous(name = "", breaks = scale_breaks_y,
                                    limits = scale_limits_y,
-                                   expand = c(0, 10^-12)))
+                                   expand = c(0, 0)))
   
   set <- list(theme(legend.position = "right",
                     plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
@@ -265,7 +266,7 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
-    geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = aldis_quant), colour = color_grid, linewidth = sep) + #, linetype = "dotted"
+    geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant), hjust = raster_hjust, vjust = raster_vjust) + # , color = color_grid, linewidth = sep# linetype = 0, color = color_grid, linewidth = sep #, linetype = "dotted"
     binned_scale(aesthetics = "fill",
                  scale_name = "stepsn",
                  palette = function(x) col,
@@ -340,7 +341,8 @@ plot_map <- function(ptd, ptp, leadtime,
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil), colour = color_grid, linewidth = sep) +
+      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil),
+                hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col,
@@ -357,7 +359,7 @@ plot_map <- function(ptd, ptp, leadtime,
       set_sum_plots_E +
       set_legend_name +
       guides(fill = guide_bins(title.position = "bottom",
-                               reverse = TRUE, axis = TRUE, axis.colour = "black",
+                               reverse = TRUE, axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks))
     
@@ -365,7 +367,8 @@ plot_map <- function(ptd, ptp, leadtime,
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil ), colour = color_grid, linewidth = sep) +
+      geom_tile(aes(x = longitude, y = latitude, fill = fil ),
+                hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
       binned_scale(aesthetics = "fill",
                    scale_name = "stepsn", 
                    palette = function(x) col_diff,
@@ -381,7 +384,7 @@ plot_map <- function(ptd, ptp, leadtime,
       set_E +
       set_sum_plots_E_diff +
       guides(fill = guide_bins(title.position = "bottom",
-                               reverse = TRUE, axis = TRUE, axis.colour = "black",
+                               reverse = TRUE, axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/10*7, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks_diff))
     
@@ -408,7 +411,7 @@ plot_map <- function(ptd, ptp, leadtime,
   label_x_indent <- 0.11 #0.11
 
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
-                  A, as_ggplot(leg_pdf_plot), pdf_plot, # empty_plot as_ggplot(leg_pdf_plot)
+                  A, as_ggplot(leg_pdf_plot), pdf_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
                   E_all[[1]]$E, as_ggplot(leg), E_all[[1]]$E_diff,
                   E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff,
                   E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff,
@@ -619,7 +622,7 @@ plot_histo_hovm <- function(ptd, ptp) {
   digits <- 2
   
   Hovm <- ggplot(NULL, aes(x = xmin + 1, y = ymin + 3, fill = sums)) +
-    geom_tile(colour = "grey50", size = .03) +
+    geom_tile(color = "grey50", size = .03) +
     binned_scale(aesthetics = "fill",
                  scale_name = "stepsn", 
                  palette = function(x) col_hovm_seq,
@@ -633,9 +636,9 @@ plot_histo_hovm <- function(ptd, ptp) {
     scale_x_continuous(name = "Season", breaks = c(1:4), labels = c("DJF", "MAM", "JJA", "SON"), limits = c(0.5, 4.5), expand = c(0, 0)) + 
     scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) + 
     
-    geom_label(aes(label = format_power(sums, digits = 3, format = "engr") ), colour = "black", size = 4, fill = "white")
-    #geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2) ), colour = "black", size = 2, fill = "white")
-    #geom_label(aes(fill = sums), label = label_number(scale = 1e-9, accuracy = 2), colour = "black", size = 2, fill = "white")
+    geom_label(aes(label = format_power(sums, digits = 3, format = "engr") ), color = "black", size = 4, fill = "white")
+    #geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2) ), color = "black", size = 2, fill = "white")
+    #geom_label(aes(fill = sums), label = label_number(scale = 1e-9, accuracy = 2), color = "black", size = 2, fill = "white")
   
     
     
@@ -647,7 +650,7 @@ plot_histo_hovm <- function(ptd, ptp) {
   scale_x_continuous(labels  = 
                        label_number(scale = 1e-9, prefix = "$", suffix = "b", accuracy = 1))
   
-    geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2), fill = sums), colour = "black", size = 2, fill = "white")
+    geom_label(aes(label = label_number(scale = 1e-9, accuracy = 2), fill = sums), color = "black", size = 2, fill = "white")
   
     
     
@@ -1075,7 +1078,7 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) 
     print(AE)
     dev.off()
     
-  } else if (saveas=="svgpng") {
+  } else if (saveas=="svgpng" | saveas == "pngsvg") {
     svglite(ptp, bg = bg, width = width, height = height)#, pointsize = 200, scaling = 1)
     print(AE)
     dev.off()
