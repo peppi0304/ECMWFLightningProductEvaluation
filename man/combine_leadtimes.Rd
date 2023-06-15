@@ -7,21 +7,26 @@
 combine_leadtimes(ptd, leadtime, output = FALSE)
 }
 \arguments{
-\item{ptd}{Path To Data: Within that folder there should be a MERGED folder where the parquet-files are stored.}
+\item{ptd}{Path To Data: Within that folder there should be a MERGED folder
+where the parquet-files are stored.}
 
-\item{leadtime}{The leadtime to be combined over. The data is the leadtime and the previous 6 hours before that leadtime.}
+\item{leadtime}{The leadtime to be combined over. The data is the leadtime
+and the previous 6 hours before that leadtime.}
 
-\item{output}{logical: When TRUE will return dataframe with the combined leadtimes.}
+\item{output}{logical: When TRUE will return dataframe
+with the combined leadtimes.}
 }
 \value{
 See output variable
 }
 \description{
-Takes the parquet-files merged by merge_data.py and combines the leadtimes from each day of the same time of the day.
+Takes the parquet-files merged by merge_data.py and combines the leadtimes
+from each day of the same time of the day.
 }
 \examples{
 # Combine leadtimes in E:/project/data/MERGED of the 0 to 6th our of the day.
 combine_leadtimes("E:/project/data", 6)
-# Combine leadtimes of the afternoon hours 12 to 18 and have the dataframe returned.
+# Combine leadtimes of the afternoon hours 12 to 18
+# and have the dataframe returned.
 combine_leadtimes("E:/project/data", 18, output = TRUE)
 }

@@ -30,17 +30,20 @@ period where the data should be aggregated over}
 \item{title}{As ptp also only needed for title_path_makers functionality.}
 
 \item{season}{Number of Season over which data should be aggregated over.
-NULL for the whole year, 1 for winter DJF, 2 for spring MAM, 3 for summer JJA, 4 for fall SON.}
+NULL for the whole year,
+1 for winter DJF, 2 for spring MAM, 3 for summer JJA, 4 for fall SON.}
 
 \item{month}{Month over which data should be aggregated over.}
 
 \item{output}{}
 }
 \value{
-Return aggregated data.
+Return aggregated data of length 4361
+(89 longitudes and 49 latitudes).
 }
 \description{
-Select time period and optionally season OR month to aggregate data.frame of combine_leadtimes
+Select time period and optionally season OR month to
+aggregate data.frame of combine_leadtimes
 }
 \examples{
 
@@ -49,7 +52,9 @@ Select time period and optionally season OR month to aggregate data.frame of com
 aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022))
 
 # aggregate data to E:/project/data for the 6 to 12 hour time of the day 
-# from the for years from 2019 until 2022 included but only for the wintermonths DJF
-aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022), season = 1)
+# from the for years from 2019 until 2022 included but only for the
+# wintermonths DJF
+aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022),
+season = 1)
 
 }

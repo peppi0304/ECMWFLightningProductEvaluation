@@ -22,8 +22,10 @@ title_path_maker(ptd, ptp, leadtime, year, title, season = NULL, month = NULL)
 \item{month}{}
 }
 \value{
-data.frame with title, ptagg (Path To Aggregated data) and ptp (Path To Plot)
+data.frame with title, ptagg (Path To Aggregated data)
+and ptp (Path To Plot)
 }
 \description{
-Will create strings for paths and titles needed for making the plots and saving files
+Will create strings for paths and titles needed for
+making the plots and saving files
 }

@@ -9,13 +9,15 @@ save_plot(AE, ptp, width, height, saveas = "svgpng", bg = color_bg)
 \arguments{
 \item{AE}{The ggaranged plot created by plot_map}
 
-\item{ptp}{Path To Plot: Path where the plot is saved created by title_path_maker}
+\item{ptp}{Path To Plot: Path where the plot is saved
+created by title_path_maker}
 
 \item{width}{Width of the plot calculated in plot_map}
 
 \item{height}{Height of the plot calculated in plot_map}
 
-\item{saveas}{String which is either "svg", "png" or "svgpng" which saves the plot in these datatypes}
+\item{saveas}{String which is either "svg", "png" or "svgpng"
+which saves the plot in these datatypes}
 
 \item{bg}{Background color}
 }

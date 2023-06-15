@@ -29,42 +29,55 @@ Sys.setenv("TZ" = "UTC")
 #' winter DJF, 2 for spring MAM, 3 for summer JJA, 4 for fall SON
 #' @param month Optional month which data should be displayed of in numbers 
 #' starting with 1 for January
-#' @param year Vector of length 1 or 2 of the time which data should be displayed for
+#' @param year Vector of length 1 or 2 of the time which data
+#' should be displayed for
 #' @param col Hex color vector of the ECMWF and ALDIS plots
 #' @param col_diff Hex color vector for the difference plots ECMWF-ALDIS plots
 #' @param title Title of the plot that gets added infront of the timeframe
-#' @param saveas A string with what filetype the plot should be saved as. Either "svg", "png" or "svgpng"
+#' @param saveas A string with what filetype the plot should be saved as.
+#' Either "svg", "png" or "svgpng"
 #'
 #' @return Returns a list where the complete plot is saved
 #' @export
 #'
 #' @examples
 #' 
-#' # Plots a map for data from 12 to 18 UTC of the default timeperiod 2019 to 2022,
-#' # saves it to "E:/project/plots" as svg and png file and assigns the plot to AE18
-#' AE18 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"), file.path("E:", "Uni", "Masterarbeit", "plots"), 18)
+#' # Plots a map for data from 12 to 18 UTC of the default timeperiod
+#' # 2019 to 2022,
+#' # saves it to "E:/project/plots" as svg and png file
+#' AE18 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"),
+#' file.path("E:", "Uni", "Masterarbeit", "plots"), 18)
 #' 
 #' 
-#' # Plots a map for data from 18 to 24 UTC of the default timeperiod 2019 to 2022 for season 3 which is the summer season,
-#' # saves it to "E:/project/plots" as svg and png file and assigns the plot to AE18_s3
-#' AE24_s3 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"), file.path("E:", "Uni", "Masterarbeit", "plots"), 24, season = 3)
+#' # Plots a map for data from 18 to 24 UTC of the default timeperiod
+#' # 2019 to 2022 for season 3 which is the summer season,
+#' # saves it to "E:/project/plots" as svg and png file
+#' AE24_s3 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"),
+#' file.path("E:", "Uni", "Masterarbeit", "plots"), 24, season = 3)
 #' 
 #' 
-#' # Plots a map for data from 18 to 24 UTC of the default timeperiod 2019 to 2022 for month 7 which is July,
-#' # saves it to "E:/project/plots" as svg and png file and assigns the plot to AE24_m7
-#' AE24_m7 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"), file.path("E:", "Uni", "Masterarbeit", "plots"), 24, month = 7)
+#' # Plots a map for data from 18 to 24 UTC of the default timeperiod
+#' # 2019 to 2022 for month 7 which is July,
+#' # saves it to "E:/project/plots" as svg and png file
+#' AE24_m7 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"),
+#' file.path("E:", "Uni", "Masterarbeit", "plots"), 24, month = 7)
 #' 
 plot_map <- function(ptd, ptp, leadtime,
                      season = NULL,
                      month = NULL,
                      year = c(2019,2022),
-                     col = c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
-                             sequential_hcl(3, palette = "Greens 2", power = 1, rev = TRUE)[2:3]), 
-                     col_diff = divergingx_hcl(17, palette = "PiYG", rev = FALSE),
+                     col = c("#FFFFFF",
+                             sequential_hcl(5, palette = "Purples 2",
+                                            power = 0.6, rev = TRUE)[2:5],
+                             sequential_hcl(3, palette = "Greens 2",
+                                            power = 1, rev = TRUE)[2:3]), 
+                     col_diff = divergingx_hcl(17, palette = "PiYG",
+                                               rev = FALSE),
                      title = "Lightning",
                      saveas = "svgpng") { 
   
-  # Check if only one of the two season or month is selected for aggregating the data
+  # Check if only one of the two season or month
+  # is selected for aggregating the data
   if (all(!is.null(season), !is.null(month))) {
     stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
   }
@@ -76,13 +89,15 @@ plot_map <- function(ptd, ptp, leadtime,
   if (length(col_diff) %% 2 == 0) {
     stop("col_diff can only be of odd length")
   }
-  # Check if the year range over which should be plotted over is only one year or start to end period
+  # Check if the year range over which should be plotted over
+  # is only one year or start to end period
   if (length(year)>2) {
     stop("Length of year vector can only be 1 or 2")
   }
   
   # Read in polygon shape of countries for better orientation
-  eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR", "CNTR_RG_01M_2020_4326-polygon.shp")
+  eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR",
+                  "CNTR_RG_01M_2020_4326-polygon.shp")
   eu <- st_read(eu, quiet = TRUE)
   eu <- st_geometry(eu)
   sf_use_s2(FALSE)
@@ -96,7 +111,8 @@ plot_map <- function(ptd, ptp, leadtime,
   if (file.exists(tpm$ptagg)) {
     x <- readRDS(tpm$ptagg)
   } else if (!file.exists(tpm$ptagg)) {
-    x <- aggregate_data(ptd, ptp, leadtime, year, title, season, month, output = TRUE)
+    x <- aggregate_data(ptd, ptp, leadtime, year, title, season, month,
+                        output = TRUE)
   }
   
 
@@ -111,7 +127,8 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # All leadtimes for each day
   all_leadtimes <- seq(leadtime, 72, 24)
-  # Create one vector of deciles for all leadtime differences between ECMWF and ALDIS
+  # Create one vector of deciles for all leadtime differences
+  # between ECMWF and ALDIS
   quants_diff <- quantile(c(x[sprintf("E_A_diff_%02d", all_leadtimes[1])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[2])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[3])][,1]),
@@ -132,27 +149,18 @@ plot_map <- function(ptd, ptp, leadtime,
   col_diff <- col_diff[seq( col_mid-mid+1, col_mid+half_length, 1)]
   
   
-  # Create fake breaks for the plots where the quantiles and deciles are put into.
-  # This has to because there can not be a break exactly around 0.
+  # Create fake breaks for the plots where the quantiles and deciles are put
+  # into. This has to because there can not be a break exactly around 0.
   breaks <- seq(-0.5, 6.5, 1)
   breaks_diff <- seq(-0.5, 9.5, 1)
   
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks, rnd) {
-    #if(length(x)==2) {
-    #  return(aquants[c(1, length(aquants))])
-    #} else {
-    #  return(aquants[-c(1, length(aquants))])
-    #}
-    #x <- seq(.5, 5.5, 1)
-    #x <- c(-0.5, 6.5)
     return( format( round(quants[match(x, breaks)], rnd), nsmall = 2 ) )
-    #return( format( round(quants[which(breaks %in% x)], rnd), nsmall = 2 ) )
-    #return( round(quants[which(breaks %in% x)], rnd) )
-    
   }
   
-  # Create fake quantiles inbetween the fake breaks where the quantiles are set into
+  # Create fake quantiles inbetween the fake breaks where the quantiles are
+  # set into
   x <- x %>%
     mutate(aldis_quant = case_when(aldis == quants[2] ~ 0,
                                    aldis > quants[2] & aldis <= quants[3] ~ 1,
@@ -171,7 +179,7 @@ plot_map <- function(ptd, ptp, leadtime,
   rnd_sum <- 0
   text_size <- 15
   color_bg <- "#FFFFFF" #  "#FFFFFF" # "gray50"
-  #color_grid <- NA # Gridline color # NA #"gray50" # The lower the number the darker
+  #color_grid <- NA # Gridline color #"gray50" # The lower the number the darker
   color_border <- "black"#"gray70"
   color_border_diff <- "gray30"
   color_na_value <- "black"
@@ -200,7 +208,8 @@ plot_map <- function(ptd, ptp, leadtime,
   eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
                       ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
   # Test rectangle
-  #eu[[10]][[1]][[2]] <- matrix(c(  12,14,14,12,12,   45,45,47,47,45), ncol = 2) #+ 0.05
+  #eu[[10]][[1]][[2]] <- matrix(c(  12,14,14,12,12,
+  #                                 45,45,47,47,45), ncol = 2) #+ 0.05
   
   sum_plots <- function(scale_limits_x, scale_limits_y,
                         a, c, rnd_sum, text_size,
@@ -210,8 +219,7 @@ plot_map <- function(ptd, ptp, leadtime,
 
     return(list(
       
-      coord_sf(xlim = scale_limits_x,
-               ylim = scale_limits_y,
+      coord_sf(xlim = scale_limits_x, ylim = scale_limits_y,
                clip = 'off', expand = FALSE),
       
       annotation_custom(grob = text_grob(eval((substitute(
@@ -222,36 +230,33 @@ plot_map <- function(ptd, ptp, leadtime,
         xmin = set_sum_xxyy[1], xmax = set_sum_xxyy[2],
         ymin = set_sum_xxyy[3], ymax = set_sum_xxyy[4]),
       
-      annotation_custom(grob = text_grob(sprintf("%02d to %02d UTC",
-                                            leadtime-6, leadtime),
-                                         size = text_size),
-                        xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
-                        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4]),
+      annotation_custom(
+        grob = text_grob(sprintf("%02d to %02d UTC", leadtime-6, leadtime),
+                         size = text_size),
+        xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
+        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4]),
       
-      annotation_custom(grob = text_grob(sprintf("(+%02d to +%02dh)",
-                                                 leadtime-6, leadtime),
-                                         size = text_size),
-                        xmin = set_leadtime_xxyy2[1], xmax = set_leadtime_xxyy2[2],
-                        ymin = set_leadtime_xxyy2[3], ymax = set_leadtime_xxyy2[4])
+      annotation_custom(
+        grob = text_grob(sprintf("(+%02d to +%02dh)", leadtime-6, leadtime),
+                         size = text_size),
+        xmin = set_leadtime_xxyy2[1], xmax = set_leadtime_xxyy2[2],
+        ymin = set_leadtime_xxyy2[3], ymax = set_leadtime_xxyy2[4])
       
     ))}
   
   set_A <- list(scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
-                                   limits = scale_limits_x,
-                                   expand = c(0, 0)),
+                                   limits = scale_limits_x, expand = c(0, 0)),
                 scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
-                                   limits = scale_limits_y,
-                                   expand = c(0, 0)))
+                                   limits = scale_limits_y, expand = c(0, 0)))
   
   set_E <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
-                                   limits = scale_limits_x,
-                                   expand = c(0, 0)), # 10^-12
+                                   limits = scale_limits_x, expand = c(0, 0)), # 10^-12
                 scale_y_continuous(name = "", breaks = scale_breaks_y,
-                                   limits = scale_limits_y,
-                                   expand = c(0, 0)))
+                                   limits = scale_limits_y, expand = c(0, 0)))
   
   set <- list(theme(legend.position = "right",
-                    plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 0, 0), "mm"),
+                    plot.margin = grid::unit(c(plot_margin_top,
+                                               plot_margin_right, 0, 0), "mm"),
                     text = element_text(size = text_size, color = "black"),
                     panel.background = element_rect(fill = NA, color = NA),
                     panel.ontop = TRUE,
@@ -266,20 +271,18 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
-    geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant), hjust = raster_hjust, vjust = raster_vjust) + # , color = color_grid, linewidth = sep# linetype = 0, color = color_grid, linewidth = sep #, linetype = "dotted"
-    binned_scale(aesthetics = "fill",
-                 scale_name = "stepsn",
-                 palette = function(x) col,
-                 name = "",
+    geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
+                hjust = raster_hjust, vjust = raster_vjust) + # , color = color_grid, linewidth = sep# linetype = 0, color = color_grid, linewidth = sep #, linetype = "dotted"
+    binned_scale(aesthetics = "fill", scale_name = "stepsn",
+                 palette = function(x) col, name = "",
                  breaks = breaks[-c(1,length(breaks))],
                  limits = c(breaks[1], breaks[length(breaks)]),
-                 show.limits = TRUE,
-                 guide = "colorsteps",
+                 show.limits = TRUE, guide = "colorsteps",
                  # labels function gets called two times because of show.limits = TRUE
                  labels = ~ lab(.x, quants, breaks, rnd_legend),
-                 na.value = color_na_value,
-                 ) + 
-    geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
+                 na.value = color_na_value) + 
+    geom_sf(data = eu, fill = NA, color = color_border,
+            linewidth = width_border) +
     set +
     set_A +
     set_sum_plots_A +
@@ -299,6 +302,8 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[sprintf("E%02d", all_leadtimes[i])]] > quants[5] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[6] ~ 4,
                 x[[sprintf("E%02d", all_leadtimes[i])]] > quants[6] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[7] ~ 5,
                 x[[sprintf("E%02d", all_leadtimes[i])]] > quants[7] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[8] ~ 6)
+    
+    # cut()
     
     # Same for the difference
     x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
@@ -326,7 +331,8 @@ plot_map <- function(ptd, ptp, leadtime,
                                  set_leadtime_xxyy1, set_leadtime_xxyy2)
     
     set_sum_plots_E_diff <- sum_plots(scale_limits_x, scale_limits_y,
-                                      x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
+                                      x[[sprintf("E_A_diff_%02d",
+                                                 all_leadtimes[i])]],
                                       set_sum_unit, rnd_sum, text_size,
                                       set_sum_xxyy, leadtime,
                                       set_leadtime_xxyy1_diff,
@@ -340,51 +346,53 @@ plot_map <- function(ptd, ptp, leadtime,
     } else {set_legend_name <- list()}
     
     # Make ECMWF plots with the quantiles of ALDIS
-    E <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude + d_long, y = latitude + d_lat, fill = fil),
-                hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
-      binned_scale(aesthetics = "fill",
-                   scale_name = "stepsn", 
-                   palette = function(x) col,
-                   name = "",
+    E <- ggplot(
+      data = data.frame(longitude = x$longitude, latitude = x$latitude,
+                        fil = x[[sprintf("ecmwf_quant_%02d",
+                                         all_leadtimes[i])]] )) +
+      geom_raster(aes(x = longitude, y = latitude, fill = fil),
+                  hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
+      binned_scale(aesthetics = "fill", scale_name = "stepsn", 
+                   palette = function(x) col, name = "",
                    breaks = breaks[-c(1,length(breaks))],
                    limits = c(breaks[1], breaks[length(breaks)]),
-                   show.limits = TRUE, 
-                   guide = "colorsteps",
+                   show.limits = TRUE, guide = "colorsteps",
                    labels = ~ lab(.x, quants, breaks, rnd_legend),
                    na.value = color_na_value) +
-      geom_sf(data = eu, fill = NA, color = color_border, linewidth = width_border) +
+      geom_sf(data = eu, fill = NA, color = color_border,
+              linewidth = width_border) +
       set +
       set_E +
       set_sum_plots_E +
       set_legend_name +
-      guides(fill = guide_bins(title.position = "bottom",
-                               reverse = TRUE, axis = TRUE, axis.color = "black",
+      guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
+                               axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks))
     
-    E_leg <- get_legend(E)
+    if (i==3) {E_leg <- get_legend(E)}
     
     # Make ECMWF-ALDIS plots with the difference deciles
-    E_diff <- ggplot(data = data.frame(longitude = x$longitude, latitude = x$latitude, fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] )) +
-      geom_tile(aes(x = longitude, y = latitude, fill = fil ),
-                hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
-      binned_scale(aesthetics = "fill",
-                   scale_name = "stepsn", 
-                   palette = function(x) col_diff,
-                   name = "",
+    E_diff <- ggplot(
+      data = data.frame(longitude = x$longitude, latitude = x$latitude,
+                        fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d",
+                                         all_leadtimes[i])]] )) +
+      geom_raster(aes(x = longitude, y = latitude, fill = fil),
+                  hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
+      binned_scale(aesthetics = "fill", scale_name = "stepsn", 
+                   palette = function(x) col_diff, name = "",
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
-                   show.limits = TRUE, 
-                   guide = "colorsteps",
+                   show.limits = TRUE, guide = "colorsteps",
                    labels = ~ lab(.x, quants_diff, breaks_diff, rnd_legend), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
                    na.value = color_na_value) +
-      geom_sf(data = eu, fill = NA, color = color_border_diff, linewidth = width_border) +
+      geom_sf(data = eu, fill = NA, color = color_border_diff,
+              linewidth = width_border) +
       set +
       set_E +
       set_sum_plots_E_diff +
-      guides(fill = guide_bins(title.position = "bottom",
-                               reverse = TRUE, axis = TRUE, axis.color = "black",
+      guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
+                               axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/10*7, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks_diff))
     
@@ -430,13 +438,14 @@ plot_map <- function(ptd, ptp, leadtime,
   title <- tpm$title
   ptp <- tpm$ptp
   # Add title to figure
-  AE <- annotate_figure(AE, top = text_grob(title, color = "black", face = "bold", size = text_size))
+  AE <- annotate_figure(AE, top = text_grob(title, color = "black",
+                                            face = "bold", size = text_size))
   
   # Get width and height for save_plot
   ratio1plt <- 10/7.10 # ratio of length over height of 1 plot
   height <- 6*4 # 4 rows of plots with the height 6
   
-  ratio <- 2/4*ratio1plt # 2 columns over 4 rows of plots, width per height so to say
+  ratio <- 2/4*ratio1plt # 2 columns over 4 rows of plots, width per height
   width <- height*ratio # Width of the plot: 6*4*2/4*10/7.10
   
   
@@ -465,7 +474,8 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   
   
-  fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
+  fp <- file.path(ptd, "MERGED",
+                  sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
   if (file.exists(fp)) {
     df <- readRDS(fp)
   } else if (!file.exists(fp)) {
@@ -481,7 +491,9 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   } else if (all(is.null(season), is.null(month))) {
     df <- df[df$year %in% year_seq, ]
   } else {
-    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
+    stop("For yearly plots season and month variable must be NULL.
+         Season 1 to 4 with 1 being Winter and 4 being fall.
+         And months from 1 to 12.")
   }
   
   max <- 6
@@ -494,32 +506,35 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
     return(breaks)}
   
   # Second way of plotting with ggplot
-  dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]), string = rep(c("a", "e1", "e2","e3") , each = length(df$aldis)) )
+  dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]),
+                    string = rep(c("a", "e1", "e2","e3"),
+                                 each = length(df$aldis)) )
   q <- ceiling(quantile(dat$aeee, probs = c(1-1*10^-max))[[1]])
   
-  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) + #, aes(x = aeee, color = string)
+  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) +
     #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
     geom_line(stat = "density",
-              adjust = 1, bw = 100, trim = TRUE, linewidth = 0.7, alpha = 1) + # 0.7
+              adjust = 1, bw = 100, trim = TRUE, linewidth = 0.7, alpha = 1) +
     #geom_histogram(color="black", position = "identity", alpha = 0.2,
     #               breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
     #scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
     #labs(fill = )
-    scale_color_discrete(name = "", labels = c("ALDIS", "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day")) + 
+    scale_color_discrete(name = "",
+                         labels = c("ALDIS", "ECMWF +0 day",
+                                    "ECMWF +1 day", "ECMWF +2 day")) + 
     scale_x_continuous(name = legend_title,
                        breaks = breaks(q),
                        limits = c(0, q),
-                       expand = c(0, 0)
-                       ) + # + # limits = c(0,2000))#trans = "log10")
+                       expand = c(0, 0) ) +
     scale_y_continuous(name = "Density",
                        position = "right",
                        breaks = 10^seq(-max-ymin_delta, -2, 1 ),
                        limits = c(1*10^-max*10^-ymin_delta, 10^-2),
                        trans = "log10",
-                       expand = c(0, 0)
-                       ) + #, limits = c(10^-8, 10^-2), expand = c(0, 0)) #+ # trans = "log10", limits = c(10^-8, 10^-2),
+                       expand = c(0, 0) ) +
     theme(legend.position = "right",
-          plot.margin = grid::unit(c(plot_margin_top, plot_margin_right, 5, 0), "mm"),
+          plot.margin = grid::unit(c(plot_margin_top,
+                                     plot_margin_right, 5, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
           panel.background = element_rect(fill = NA, color = NA),
           #panel.ontop = TRUE,
@@ -690,12 +705,14 @@ plot_histo_hovm <- function(ptd, ptp) {
 
 
 number_of_days <- function(year, season = NULL, month = NULL) {
-  # Check if only one of the two season or month is selected for aggregating the data
+  # Check if only one of the two season or month
+  # is selected for aggregating the data
   if (all(!is.null(season), !is.null(month))) {
     stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
   }
   
-  dates <- seq( as.Date(sprintf("%d-01-01", year[1])), as.Date(sprintf("%d-12-31", year[2])), by = 1)
+  dates <- seq( as.Date(sprintf("%d-01-01", year[1])),
+                as.Date(sprintf("%d-12-31", year[2])), by = 1)
   x <- data.frame(dates = dates,
                   year = as.numeric(format(dates, format = "%Y")),
                   month = as.numeric(format(dates, format = "%m")),
@@ -716,7 +733,9 @@ number_of_days <- function(year, season = NULL, month = NULL) {
   } else if (all(is.null(season), is.null(month))) {
     nod <- length(which(x$year %in% year_seq))
   } else {
-    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")}
+    stop("For yearly plots season and month variable must be NULL.
+         Season 1 to 4 with 1 being Winter and 4 being fall.
+         And months from 1 to 12.")}
   
   return(nod)
 }
@@ -726,11 +745,15 @@ number_of_days <- function(year, season = NULL, month = NULL) {
 
 #' Combine Leadtimes
 #' 
-#' Takes the parquet-files merged by merge_data.py and combines the leadtimes from each day of the same time of the day.
+#' Takes the parquet-files merged by merge_data.py and combines the leadtimes
+#' from each day of the same time of the day.
 #'
-#' @param ptd Path To Data: Within that folder there should be a MERGED folder where the parquet-files are stored.
-#' @param leadtime The leadtime to be combined over. The data is the leadtime and the previous 6 hours before that leadtime.
-#' @param output logical: When TRUE will return dataframe with the combined leadtimes.
+#' @param ptd Path To Data: Within that folder there should be a MERGED folder
+#' where the parquet-files are stored.
+#' @param leadtime The leadtime to be combined over. The data is the leadtime
+#' and the previous 6 hours before that leadtime.
+#' @param output logical: When TRUE will return dataframe
+#' with the combined leadtimes.
 #'
 #' @return See output variable
 #' @export
@@ -738,13 +761,16 @@ number_of_days <- function(year, season = NULL, month = NULL) {
 #' @examples
 #' # Combine leadtimes in E:/project/data/MERGED of the 0 to 6th our of the day.
 #' combine_leadtimes("E:/project/data", 6)
-#' # Combine leadtimes of the afternoon hours 12 to 18 and have the dataframe returned.
+#' # Combine leadtimes of the afternoon hours 12 to 18
+#' # and have the dataframe returned.
 #' combine_leadtimes("E:/project/data", 18, output = TRUE)
 combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   # Set system time to UTC
   Sys.setenv("TZ" = "UTC")
-  # Yearrng should be 2018 to 2022 from the parquet-files so one has 4 full years 
-  # of data and data has no timesteps missing because leadtimes of ECMWF data was in the year before, in that case 2018
+  # Yearrng should be 2018 to 2022 from the parquet-files
+  # so one has 4 full years 
+  # of data and data has no timesteps missing because leadtimes of
+  # ECMWF data was in the year before, in that case 2018
   yearrng <- c(2018, 2022)
   # Check if valid leadtime was selected
   if (!any(leadtime == c(6, 12, 18, 24))) {
@@ -758,19 +784,25 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   
   # Read in parquet-files and add it each file to the list x
   for (leadtim in all_leadtimes) {
-    ptm <- file.path(ptd, "MERGED", sprintf("EC_ALD_%d_%d_+%02d.parquet", yearrng[1], yearrng[2], leadtim))
+    ptm <- file.path(ptd, "MERGED",
+                     sprintf("EC_ALD_%d_%d_+%02d.parquet",
+                             yearrng[1], yearrng[2], leadtim))
     x[[length(x)+1]] <- read_parquet(ptm)
   }
   
-  # Check time and flashes of ALDIS data for equality between the first leadtime and all the others
+  # Check time and flashes of ALDIS data for equality
+  # between the first leadtime and all the others
   for (i in seq(2, length(all_leadtimes), 1) ) {
-    if (sum(x[[1]]$time != x[[i]]$time) != 0 | sum(x[[1]]$flash != x[[i]]$flash) != 0) {
-      stop(sprintf("Time or Aldis data doesn't match up between the leadtime +6 and +%02d",i*24))
+    if (sum(x[[1]]$time != x[[i]]$time) != 0 |
+        sum(x[[1]]$flash != x[[i]]$flash) != 0) {
+      stop(sprintf("Time or Aldis data doesn't match up
+                   between the leadtime +6 and +%02d", i * 24))
     }
   }
   
   # Create a new data.frame where the leadtimes are combined into.
-  # Time, coordinate and ALDIS columns are the same for all leadtimes so only once needed.
+  # Time, coordinate and ALDIS columns are the same
+  # for all leadtimes so only once needed.
   # Rename flash to ALDIS
   df <- data.frame(time = x[[1]]$time,
                    longitude = x[[1]]$longitude,
@@ -811,22 +843,26 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   
   # Check if calc_area_loop and the data.frame's coordinates match up.
   # Otherwise a new area_df.rds must be calculated.
-  if ((all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
+  if ((all(area_df$longitude == df$longitude) &
+       all(area_df$latitude == df$latitude))) {
     area_loop <- area_df$area_loop
     
-  } else if (!(all(area_df$longitude == df$longitude) & all(area_df$latitude == df$latitude))) {
+  } else if (!(all(area_df$longitude == df$longitude) &
+               all(area_df$latitude == df$latitude))) {
     print("Area needs to be calculated first")
     area_df <- calc_area_loop(df, ptd)
     area_loop <- area_df$area_loop
   }
 
-  # Convert ALDIS data to same unit as ECMWF data so Lightnings of each grid-rectangle
-  # within the 6 hour timeframe upscaled to per day and per 100 km^2.
+  # Convert ALDIS data to same unit as ECMWF data,
+  # so Lightnings of each grid-rectangle within the 6 hour timeframe
+  # upscaled to per day and per 100 km^2.
   df$aldis <- df$aldis/area_loop*4*conv # *4 from "per 6 hours" to "per day"
   
-  
   # Save data.frame with all the combined leadtimes
-  saveRDS(df, file = file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime)))
+  saveRDS(df,
+          file = file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds",
+                                                  (leadtime -6), leadtime)))
   # In function aggregate_data data.frame will be passed on directly
   if (output) {
     return(df)
@@ -837,16 +873,19 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
 
 
 
-#' Calculate area of grid rectangles for conversion of ALDIS data for the long data.frame of combine_leatimes.
+#' Calculate area of grid rectangles for conversion of ALDIS data for the 
+#' long data.frame of combine_leatimes.
 #' 
-#' This is a workaround for the calc_area function because the calc_area function
-#' does not work on such a long timeseries given in combine_leadtimes
+#' This is a workaround for the calc_area function because the
+#' calc_area function does not work on such a long timeseries
+#' given in combine_leadtimes
 #'
 #' @param df data.frame from combine_leadtimes as input
-#' @param ptd Path To Data: calculated area_df.rds file will also be stored within that folder
+#' @param ptd Path To Data: calculated area_df.rds file will also be stored
+#' within that folder
 #'
-#' @return Returns data.frame with longitude, latitude and the corresponding area
-#' caculated for a delta of .1
+#' @return Returns data.frame with longitude, latitude and the corresponding
+#' area caculated for a delta of .1
 calc_area_loop <- function(df, ptd) {
   # Get the unique coordinated combinations by aggregating data and easy read in
   # for the calc_area function
@@ -857,11 +896,14 @@ calc_area_loop <- function(df, ptd) {
   area_loop <- vector("numeric", length(df$longitude))
   
   
-  # Length of the loop where the unique pairs of coordinates are chosen from x_agg
+  # Length of the loop where the unique pairs of coordinates
+  # are chosen from x_agg
   length_x_agg <- length(x_agg$latitude)
-  # Loop to place the areas into the correct pair of coordinates of the much longer data.frame df
-  for (i in seq(1,length_x_agg,1)) {
-    index_loop <- which( x_agg$longitude[i] == df$longitude & x_agg$latitude[i] == df$latitude )
+  # Loop to place the areas into the correct pair of coordinates of
+  # the much longer data.frame df
+  for (i in seq(1, length_x_agg, 1)) {
+    index_loop <- which(x_agg$longitude[i] == df$longitude &
+                        x_agg$latitude[i] == df$latitude)
     area_loop[index_loop] <- area[i]
     
     print(paste0(round(i/length_x_agg*100, 1), "% done subsetting area"))
@@ -874,8 +916,10 @@ calc_area_loop <- function(df, ptd) {
   }
   
   
-  # Make one data.frame of the coordinates and areas corresponding to the data.frame given in combine_leadtimes
-  area_df <- data.frame(longitude = df$longitude, latitude = df$latitude, area_loop = area_loop)
+  # Make one data.frame of the coordinates and areas
+  # corresponding to the data.frame given in combine_leadtimes
+  area_df <- data.frame(longitude = df$longitude, latitude = df$latitude,
+                        area_loop = area_loop)
   saveRDS(area_df, file = file.path(ptd, "area_df.rds"))
   
   return(area_df)
@@ -886,7 +930,8 @@ calc_area_loop <- function(df, ptd) {
 
 #' Aggregate data from combine_leadtimes
 #' 
-#' Select time period and optionally season OR month to aggregate data.frame of combine_leadtimes
+#' Select time period and optionally season OR month to
+#' aggregate data.frame of combine_leadtimes
 #'
 #' @param ptd Path To Data: Where the combined leadtimes are stored
 #' @param ptp Path To Plot: Only needed here because title_path_maker is build 
@@ -897,11 +942,13 @@ calc_area_loop <- function(df, ptd) {
 #' period where the data should be aggregated over
 #' @param title As ptp also only needed for title_path_makers functionality.
 #' @param season Number of Season over which data should be aggregated over. 
-#' NULL for the whole year, 1 for winter DJF, 2 for spring MAM, 3 for summer JJA, 4 for fall SON.
+#' NULL for the whole year,
+#' 1 for winter DJF, 2 for spring MAM, 3 for summer JJA, 4 for fall SON.
 #' @param month Month over which data should be aggregated over.
 #' @param output 
 #'
-#' @return Return aggregated data of length 4361 (89 longitudes and 49 latitudes).
+#' @return Return aggregated data of length 4361
+#' (89 longitudes and 49 latitudes).
 #' @export
 #'
 #' @examples
@@ -911,11 +958,15 @@ calc_area_loop <- function(df, ptd) {
 #' aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022))
 #' 
 #' # aggregate data to E:/project/data for the 6 to 12 hour time of the day 
-#' # from the for years from 2019 until 2022 included but only for the wintermonths DJF
-#' aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022), season = 1)
+#' # from the for years from 2019 until 2022 included but only for the
+#' # wintermonths DJF
+#' aggregate_data("E:/project/data", "E:/project/plots", 12, c(2019,2022),
+#' season = 1)
 #' 
-aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month = NULL, output = FALSE) {
-  # Check if only one of the two season or month is selected for aggregating the data
+aggregate_data <- function(ptd, ptp, leadtime, year, title,
+                           season = NULL, month = NULL, output = FALSE) {
+  # Check if only one of the two season or month
+  # is selected for aggregating the data
   if (all(!is.null(season), !is.null(month))) {
     stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
   }
@@ -923,14 +974,16 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
   if (!any(leadtime == c(6, 12, 18, 24))) {
     stop("Leadtime can only be 6, 12, 18 or 24.")
   }
-  # Check if the year range over which should be aggregated over is only one year or start to end period
+  # Check if the year range over which should be aggregated over
+  # is only one year or start to end period
   if (length(year)>2) {
     stop("Length of year vector can only be 1 or 2")
   }
   
   
   # Read in the corresponding combined_leadtimes data.frame file
-  fp <- file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
+  fp <- file.path(ptd, "MERGED",
+                  sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
   if (file.exists(fp)) {
     df <- readRDS(fp)
   } else if (!file.exists(fp)) {
@@ -941,7 +994,8 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
   # Make sequence out of year vector so all years are subselected
   year_seq <- seq(year[1], year[2], 1)
   
-  # Rename leadtime columns of ECMWF to E1, E2 and E3 for generalized aggregating code
+  # Rename leadtime columns of ECMWF to E1, E2 and E3 for
+  # generalized aggregating code
   all_leadtimes <- seq(leadtime, 72, 24)
   i_string <- paste0("E", sprintf("%02d", all_leadtimes))
   # Rename columns
@@ -954,29 +1008,35 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
   # Aggregate by season, by month, or just by year
   if (any(season<=4 & season>=1)) {
     xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude + season,
-                    data = x[x$season %in% season & x$year %in% year_seq, ], FUN = mean)
+                    data = x[x$season %in% season & x$year %in% year_seq, ],
+                    FUN = mean)
     
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title, season = season)
     
   } else if (any(month<=12 & month>=1)) {
     xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude + month,
-                    data = x[x$month %in% month & x$year %in% year_seq, ], FUN = mean)
+                    data = x[x$month %in% month & x$year %in% year_seq, ],
+                    FUN = mean)
     
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title, month = month)
     
   } else if (all(is.null(season), is.null(month))) {
     xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude,
-                    data = x[x$year %in% year_seq, ], FUN = mean)
+                    data = x[x$year %in% year_seq, ],
+                    FUN = mean)
     
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title)
     
   } else {
-    stop("For yearly plots season and month variable must be NULL. Season 1 to 4 with 1 being Winter and 4 being fall. And months from 1 to 12.")
+    stop("For yearly plots season and month variable must be NULL.
+         Season 1 to 4 with 1 being Winter and 4 being fall.
+         And months from 1 to 12.")
   }
   
   # Calculated difference columns for plot_map for each leadtime
   for (i in seq(1, length(all_leadtimes), 1)) {
-    xx[[sprintf("E_A_diff_%02d", all_leadtimes[i])]] <- xx[[sprintf("E%d", i)]] - xx$aldis
+    xx[[sprintf("E_A_diff_%02d", all_leadtimes[i])]] <-
+      xx[[sprintf("E%d", i)]] - xx$aldis
   }
 
   
@@ -999,7 +1059,8 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
 
 #' Title path maker
 #'
-#' Will create strings for paths and titles needed for making the plots and saving files
+#' Will create strings for paths and titles needed for
+#' making the plots and saving files
 #'
 #' @param ptd Path To Data: 
 #' @param ptp Path To Plot:
@@ -1009,20 +1070,24 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title, season = NULL, month
 #' @param season 
 #' @param month 
 #'
-#' @return data.frame with title, ptagg (Path To Aggregated data) and ptp (Path To Plot)
+#' @return data.frame with title, ptagg (Path To Aggregated data)
+#' and ptp (Path To Plot)
 #'
-title_path_maker <- function(ptd, ptp, leadtime, year, title, season = NULL, month = NULL) {
+title_path_maker <- function(ptd, ptp, leadtime, year, title,
+                             season = NULL, month = NULL) {
   # Create strings for season and month that are used as names instead of just 
   # numbers of the month for easier readability of saved files and plots
   season_str <- c("DJF", "MAM", "JJA", "SON")
-  month_str <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+  month_str <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
   # If just one year is selected, the first and second element will be the same
   if (length(year)<=1) {
     year[2] <- year[1]
   } 
   
   # Make strings according to the input, subsets with season, month are getting 
-  # named differently than just the whole year sequence. With an "s" for season and "m" for month.
+  # named differently than just the whole year sequence.
+  # With an "s" for season and "m" for month.
   if (!is.null(season)) {
     title <- paste(title, season_str[season], sprintf("from %d to %d between %02d and %02d UTC", year[1], year[2], (leadtime-6), leadtime))
     ptagg <- file.path(ptd, "MERGED", sprintf("EC_ALD_agg_%d_%d_s%s_%02dh_to_%02dh.rds", year[1], year[2], season_str[season], (leadtime-6), leadtime))
@@ -1042,7 +1107,8 @@ title_path_maker <- function(ptd, ptp, leadtime, year, title, season = NULL, mon
     stop("Something seems wrong in ptp_title_maker")
   }
   
-  # Return data.frame with title, ptagg (Path To Aggregated data) and ptp (Path To Plot)
+  # Return data.frame with title, ptagg (Path To Aggregated data)
+  # and ptp (Path To Plot)
   return(data.frame(title = title, ptagg = ptagg, ptp = ptp))
 }
 
@@ -1054,14 +1120,17 @@ title_path_maker <- function(ptd, ptp, leadtime, year, title, season = NULL, mon
 #' Save the plot_map with its width and height under ptp 
 #'
 #' @param AE The ggaranged plot created by plot_map
-#' @param ptp Path To Plot: Path where the plot is saved created by title_path_maker
+#' @param ptp Path To Plot: Path where the plot is saved
+#' created by title_path_maker
 #' @param width Width of the plot calculated in plot_map
 #' @param height Height of the plot calculated in plot_map 
-#' @param saveas String which is either "svg", "png" or "svgpng" which saves the plot in these datatypes
+#' @param saveas String which is either "svg", "png" or "svgpng"
+#' which saves the plot in these datatypes
 #' @param bg Background color
 #'
 #'
-save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) {
+save_plot <- function(AE, ptp, width, height,
+                      saveas = "svgpng", bg = color_bg) {
   # Resolution for png files
   respng <- 150
   
@@ -1079,11 +1148,14 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) 
     dev.off()
     
   } else if (saveas=="svgpng" | saveas == "pngsvg") {
-    svglite(ptp, bg = bg, width = width, height = height)#, pointsize = 200, scaling = 1)
+    svglite(ptp, bg = bg, width = width, height = height)
+    #, pointsize = 200, scaling = 1)
     print(AE)
     dev.off()
     #ptp_new <- str_split(ptp, "/")[[1]]
-    #ggsave(ptp_new[length(ptp_new)], plot = AE, path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"), width = width, height = height, units = "in")
+    #ggsave(ptp_new[length(ptp_new)], plot = AE,
+    #       path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
+    #       width = width, height = height, units = "in")
     
     png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = bg, 
         width = width, height = height, units = "in", res = respng)
@@ -1103,7 +1175,8 @@ save_plot <- function(AE, ptp, width, height, saveas = "svgpng", bg = color_bg) 
 #' 
 #' for given longitude and latitude and its gridsize delta
 #'
-#' @param data data with two columns longitude and latitude needed to calculate area
+#' @param data data with two columns longitude and latitude
+#' needed to calculate area
 #' @param delta gridsize in degreees that the data is
 #'
 #' @return Area for each longitude and latitude pair

@@ -7,7 +7,8 @@
 calc_area(data, delta = 0.1)
 }
 \arguments{
-\item{data}{data with two columns longitude and latitude needed to calculate area}
+\item{data}{data with two columns longitude and latitude
+needed to calculate area}
 
 \item{delta}{gridsize in degreees that the data is}
 }
@@ -16,4 +17,7 @@ Area for each longitude and latitude pair
 }
 \description{
 for given longitude and latitude and its gridsize delta
+}
+\author{
+Thorsten Simon
 }
