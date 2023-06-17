@@ -291,41 +291,40 @@ plot_map <- function(ptd, ptp, leadtime,
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
   
+  labels_diff <- seq(0, 9, 1)
+  #labels_diff[1] <- 111 
+  
   # Loop over all leadtimes and make column where the quantiles lie between
   for (i in seq(1, length(all_leadtimes), 1)) {
-    # Create extra column for the "quantile number"
-    x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <-
-      case_when(x[[sprintf("E%02d", all_leadtimes[i])]] == quants[2] ~ 0,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[2] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[3] ~ 1,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[3] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[4] ~ 2,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[4] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[5] ~ 3,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[5] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[6] ~ 4,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[6] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[7] ~ 5,
-                x[[sprintf("E%02d", all_leadtimes[i])]] > quants[7] & x[[sprintf("E%02d", all_leadtimes[i])]] <= quants[8] ~ 6)
+    # 
+    colu_name <- sprintf("E%02d", all_leadtimes[i])
     
-    # cut()
-    
-    # Same for the difference
-    x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
-      case_when(x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] >= quants_diff[1] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[2] ~ 0,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[2] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[3] ~ 1,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[3] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[4] ~ 2,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[4] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[5] ~ 3,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[5] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[6] ~ 4,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[6] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[7] ~ 5,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[7] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[8] ~ 6,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[8] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[9] ~ 7,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[9] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[10] ~ 8,
-                x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[10] & x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] <= quants_diff[11] ~ 9)
-    
-    if (any( x[[sprintf("E%02d", all_leadtimes[i])]] > quants[length(quants)] )) {
+    #
+    if (any( x[[colu_name]] > quants[length(quants)] )) {
       warning("ECMWF data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
     if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
       warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
+    # Create extra column for the "quantile number"
+    x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <-
+      case_when(x[[colu_name]] == quants[2] ~ 0,
+                x[[colu_name]] > quants[2] & x[[colu_name]] <= quants[3] ~ 1,
+                x[[colu_name]] > quants[3] & x[[colu_name]] <= quants[4] ~ 2,
+                x[[colu_name]] > quants[4] & x[[colu_name]] <= quants[5] ~ 3,
+                x[[colu_name]] > quants[5] & x[[colu_name]] <= quants[6] ~ 4,
+                x[[colu_name]] > quants[6] & x[[colu_name]] <= quants[7] ~ 5,
+                x[[colu_name]] > quants[7] & x[[colu_name]] <= quants[8] ~ 6)
+
+    x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]] <-
+      as.numeric(as.character(
+        cut(x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]],
+            quants_diff, labels = labels_diff,
+            include.lowest = TRUE, right = TRUE) ))
+    
+
     set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
-                                 x[[sprintf("E%02d", all_leadtimes[i])]],
+                                 x[[colu_name]],
                                  set_sum_unit, rnd_sum, text_size,
                                  set_sum_xxyy, leadtime,
                                  set_leadtime_xxyy1, set_leadtime_xxyy2)
@@ -462,17 +461,7 @@ plot_map <- function(ptd, ptp, leadtime,
 plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                      plot_margin_top, plot_margin_right) {
   
-  #ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
-  #leadtime <- 24
-  #year <- c(2019, 2022)
-  #season <- NULL
-  #month <- NULL
-  #text_size <- 15
-  #plot_margin_top <- 2
-  #plot_margin_right <- 4.5
-  
   legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  
   
   fp <- file.path(ptd, "MERGED",
                   sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
@@ -512,13 +501,11 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   q <- ceiling(quantile(dat$aeee, probs = c(1-1*10^-max))[[1]])
   
   pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) +
-    #geom_density(adjust = 1, bw = 100, trim = TRUE) + 
     geom_line(stat = "density",
               adjust = 1, bw = 100, trim = TRUE, linewidth = 0.7, alpha = 1) +
     #geom_histogram(color="black", position = "identity", alpha = 0.2,
     #               breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
-    #scale_fill_manual(values = c("yellow", "red", "green", "blue")) +
-    #labs(fill = )
+    #scale_fill_manual(values = c("yellow", "red", "green", "blue"))
     scale_color_discrete(name = "",
                          labels = c("ALDIS", "ECMWF +0 day",
                                     "ECMWF +1 day", "ECMWF +2 day")) + 
@@ -537,13 +524,8 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                                      plot_margin_right, 5, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
           panel.background = element_rect(fill = NA, color = NA),
-          #panel.ontop = TRUE,
-          #panel.border = element_rect(linewidth = 1.5, fill = NA, color = "black"),
           axis.text = element_text(color = "black"),
-          panel.grid.major = element_line(linewidth = 0.5, color = "black")#,
-          #panel.grid.minor = element_line(linewidth = 0.3, color = "black")
-          #axis.title.x = element_text(hjust = set_axis_title)
-          )
+          panel.grid.major = element_line(linewidth = 0.5, color = "black"))
   
   
   return(pdf_plot)
