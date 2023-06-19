@@ -74,7 +74,8 @@ plot_map <- function(ptd, ptp, leadtime,
                      col_diff = divergingx_hcl(17, palette = "PiYG",
                                                rev = FALSE),
                      title = "Lightning",
-                     saveas = "svgpng") { 
+                     saveas = "svgpng",
+                     output = FALSE) { 
   
   # Check if only one of the two season or month
   # is selected for aggregating the data
@@ -292,7 +293,6 @@ plot_map <- function(ptd, ptp, leadtime,
   E_all <- list()
   
   labels_diff <- seq(0, 9, 1)
-  #labels_diff[1] <- 111 
   
   # Loop over all leadtimes and make column where the quantiles lie between
   for (i in seq(1, length(all_leadtimes), 1)) {
@@ -316,9 +316,9 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[colu_name]] > quants[6] & x[[colu_name]] <= quants[7] ~ 5,
                 x[[colu_name]] > quants[7] & x[[colu_name]] <= quants[8] ~ 6)
 
-    x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]] <-
+    x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
       as.numeric(as.character(
-        cut(x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]],
+        cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
             quants_diff, labels = labels_diff,
             include.lowest = TRUE, right = TRUE) ))
     
@@ -452,8 +452,10 @@ plot_map <- function(ptd, ptp, leadtime,
   save_plot(AE, ptp, width, height, saveas = saveas, bg = color_bg)
   
   # Put plot the hole plot into a list AE and return it
-  plot_list <- list(AE = AE)
-  return(plot_list)
+  if (output) {
+    plot_list <- list(AE = AE)
+    return(plot_list)
+  }
 }
 
 
@@ -485,8 +487,19 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
          And months from 1 to 12.")
   }
   
+  # All leadtimes for each day
+  all_leadtimes <- seq(leadtime, 72, 24)
+  # 
+  colu_name <- sprintf("E%02d", all_leadtimes)
+  
   max <- 6
   ymin_delta <- 2 # 0
+  
+  q <- ceiling(quantile(c(df$aldis,
+                          df[[colu_name[1]]],
+                          df[[colu_name[2]]],
+                          df[[colu_name[3]]]),
+                        probs = c(1-1*10^-max))[[1]])
   
   breaks <- function(q) {
     s <- seq(0, q, 250)
@@ -494,21 +507,36 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
     else {breaks <- c(s, q)}
     return(breaks)}
   
-  # Second way of plotting with ggplot
-  dat <- data.frame(aeee = c(df$aldis, df[,8], df[,9], df[,10]),
-                    string = rep(c("a", "e1", "e2","e3"),
-                                 each = length(df$aldis)) )
-  q <- ceiling(quantile(dat$aeee, probs = c(1-1*10^-max))[[1]])
   
-  pdf_plot <- ggplot(dat, aes(x = aeee, color = string)) +
-    geom_line(stat = "density",
-              adjust = 1, bw = 100, trim = TRUE, linewidth = 0.7, alpha = 1) +
-    #geom_histogram(color="black", position = "identity", alpha = 0.2,
-    #               breaks = c(0, 10, 20, 30, 50, 200, 1000, 2000, 6000)) +
-    #scale_fill_manual(values = c("yellow", "red", "green", "blue"))
-    scale_color_discrete(name = "",
-                         labels = c("ALDIS", "ECMWF +0 day",
-                                    "ECMWF +1 day", "ECMWF +2 day")) + 
+  a <- density(df$aldis, adjust = 1, bw = 100, from = 0)
+  e0 <- density(df[[colu_name[1]]], adjust = 1, bw = 100, from = 0)
+  e1 <- density(df[[colu_name[2]]], adjust = 1, bw = 100, from = 0)
+  e2 <- density(df[[colu_name[3]]], adjust = 1, bw = 100, from = 0)
+  
+  
+  lw <- 0.7
+  al <- 1
+  colr <- hue_pal()(4)
+  
+  pdf_plot <- ggplot() +
+    geom_line(aes(x = a$x, y = a$y,
+                  color = "ALDIS"), linewidth = lw, alpha = al) +
+    geom_line(aes(x = e0$x, y = e0$y,
+                  color = "ECMWF +0 day"), linewidth = lw, alpha = al) +
+    geom_line(aes(x = e1$x, y = e1$y,
+                  color = "ECMWF +1 day"), linewidth = lw, alpha = al) +
+    geom_line(aes(x = e2$x, y = e2$y,
+                  color = "ECMWF +2 day"), linewidth = lw, alpha = al) +
+    scale_color_manual(name = "",
+                       #breaks = c("ya", "y1", "y2", "y3"),
+                       values = c("ALDIS" = colr[1],
+                                  "ECMWF +0 day" = colr[2],
+                                  "ECMWF +1 day" = colr[3],
+                                  "ECMWF +2 day" = colr[4])) +
+    #scale_color_discrete(name = "",
+    #                     #values = c("red", "green", "blue", "orange"),
+    #                     labels = c("ALDIS", "ECMWF +0 day",
+    #                                "ECMWF +1 day", "ECMWF +2 day")) +
     scale_x_continuous(name = legend_title,
                        breaks = breaks(q),
                        limits = c(0, q),
@@ -526,7 +554,6 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
           panel.background = element_rect(fill = NA, color = NA),
           axis.text = element_text(color = "black"),
           panel.grid.major = element_line(linewidth = 0.5, color = "black"))
-  
   
   return(pdf_plot)
   
