@@ -4,12 +4,13 @@ library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
 library("sf") # st_area
 library("colorspace") # hcl colors
+library("ggplot2")
 library("ggpubr") # "annotate_figure" "ggarrange" "text_grob"
 library("svglite") # saving plots in svg
 library("units") # for calc_area
 library("gridGraphics") # Load base R plot into ggarange
 library("autoimage")
-library("scales") # for scientific labels
+library("scales") # for scientific labels and hue_pal
 library("formatdown")
 library("gtable") # add empty gtable to plot_map
 Sys.setenv("TZ" = "UTC")
@@ -150,7 +151,7 @@ plot_map <- function(ptd, ptp, leadtime,
   col_diff <- col_diff[seq( col_mid-mid+1, col_mid+half_length, 1)]
   
   
-  # Create fake breaks for the plots where the quantiles and deciles are put
+  # Create dummy breaks for the plots where the quantiles and deciles are put
   # into. This has to because there can not be a break exactly around 0.
   breaks <- seq(-0.5, 6.5, 1)
   breaks_diff <- seq(-0.5, 9.5, 1)
@@ -160,7 +161,7 @@ plot_map <- function(ptd, ptp, leadtime,
     return( format( round(quants[match(x, breaks)], rnd), nsmall = 2 ) )
   }
   
-  # Create fake quantiles inbetween the fake breaks where the quantiles are
+  # Create dummy quantiles inbetween the dummy breaks where the quantiles are
   # set into
   x <- x %>%
     mutate(aldis_quant = case_when(aldis == quants[2] ~ 0,
@@ -190,27 +191,32 @@ plot_map <- function(ptd, ptp, leadtime,
   width_border <- .5
   plot_margin_top <- 2
   plot_margin_right <- 4.5
-  raster_hjust = 1 # d_long <- 0.05
-  raster_vjust = 0 # d_lat <- -0.05
+  raster_hjust = 1/2 # d_long <- 0.05
+  raster_vjust = 1/2 # d_lat <- -0.05
   set_axis_title <- 0.77
-  set_yy <- c(49.75, 50.3)
-  set_sum_xxyy <- c(16.2, 16.4, set_yy) # xmin, xmax, ymin, ymax
+  set_delta_x <- -.05
+  set_delta_y <- +.05
+  set_yy <- c(49.75, 50.3) + set_delta_y
+  set_sum_xxyy <- c(16.2 + set_delta_x, 16.4 + set_delta_x, set_yy) # xmin, xmax, ymin, ymax
   set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   set_delta <- 1.1
-  set_leadtime_xxyy1 <- c(9.7 + set_delta, 10.7 + set_delta, set_yy) # c(10.5, 11.5, set_yy)
-  set_leadtime_xxyy2 <- c(11.4 + set_delta, 12.4 + set_delta, set_yy) # c(13.5, 14.5, set_yy)
-  set_leadtime_xxyy1_diff <- c(11.9, 12.9, set_yy) # c(11.5, 12.5, set_yy)
-  set_leadtime_xxyy2_diff <- c(13.6, 14.6, set_yy) # c(13.5, 14.5, set_yy)
-  scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude) + 0.1)
-  scale_breaks_y <- c(min(x$latitude) - 0.1, seq(46,49,1), max(x$latitude))
-  scale_limits_x <- c(min(x$longitude), max(x$longitude) + 0.1)
-  scale_limits_y <- c(min(x$latitude) - 0.1, max(x$latitude))
+  set_leadtime_xxyy1 <- c(9.7 + set_delta + set_delta_x,
+                          10.7 + set_delta + set_delta_x, set_yy) # c(10.5, 11.5, set_yy)
+  set_leadtime_xxyy2 <- c(11.4 + set_delta + set_delta_x,
+                          12.4 + set_delta + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
+  set_leadtime_xxyy1_diff <- c(11.9 + set_delta_x, 12.9 + set_delta_x, set_yy) # c(11.5, 12.5, set_yy)
+  set_leadtime_xxyy2_diff <- c(13.6 + set_delta_x, 14.6 + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
+  scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
+  scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
+  scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
+  scale_limits_y <- c(min(x$latitude) - .05 - 10^-12, max(x$latitude) + .05 + 10^-12) # - 10^-12
+  
   
   eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
                       ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
   # Test rectangle
-  #eu[[10]][[1]][[2]] <- matrix(c(  12,14,14,12,12,
-  #                                 45,45,47,47,45), ncol = 2) #+ 0.05
+  #eu[[10]][[1]][[2]] <- matrix(c(  12.5,14.5,14.5,12.5,12.5,
+  #                                 45.5,45.5,47.5,47.5,45.5), ncol = 2) #+ 0.05
   
   sum_plots <- function(scale_limits_x, scale_limits_y,
                         a, c, rnd_sum, text_size,
@@ -245,6 +251,7 @@ plot_map <- function(ptd, ptp, leadtime,
       
     ))}
   
+  
   set_A <- list(scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
                                    limits = scale_limits_x, expand = c(0, 0)),
                 scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
@@ -268,7 +275,8 @@ plot_map <- function(ptd, ptp, leadtime,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
                                set_sum_xxyy, leadtime,
                                set_leadtime_xxyy1, set_leadtime_xxyy2,
-                               b = quote(" \U00002607 "))
+                               #b = quote(" \U00002607 ")
+                               )
   
   # ALDIS plot A
   A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
@@ -287,7 +295,9 @@ plot_map <- function(ptd, ptp, leadtime,
     set +
     set_A +
     set_sum_plots_A +
-    theme(panel.grid.major = element_line(color = color_grid_breaks))
+    theme(panel.grid.major = element_line(color = color_grid_breaks),
+          panel.border = element_rect(colour = color_grid_breaks,
+                                      fill = NA, size = 0.5),)
   
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
@@ -340,8 +350,8 @@ plot_map <- function(ptd, ptp, leadtime,
     if (i == 1) {
       set_legend_name <- list(annotation_custom(
         grob = text_grob(legend_title, size = text_size),
-        ymin = 48.2, ymax = 48.5,
-        xmin = 18.2, xmax = 18.5))
+        ymin = 48.2 + set_delta_y, ymax = 48.5 + set_delta_y,
+        xmin = 18.2 + set_delta_x, xmax = 18.5 + set_delta_x))
     } else {set_legend_name <- list()}
     
     # Make ECMWF plots with the quantiles of ALDIS
@@ -367,9 +377,11 @@ plot_map <- function(ptd, ptp, leadtime,
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend, "mm"))) +
-      theme(panel.grid.major = element_line(color = color_grid_breaks))
+      theme(panel.grid.major = element_line(color = color_grid_breaks),
+            panel.border = element_rect(colour = color_grid_breaks,
+                                        fill = NA, size = 0.5),)
     
-    if (i==3) {E_leg <- get_legend(E)}
+    if (i == 3) {E_leg <- get_legend(E)}
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(
@@ -393,7 +405,9 @@ plot_map <- function(ptd, ptp, leadtime,
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/10*7, "mm"))) +
-      theme(panel.grid.major = element_line(color = color_grid_breaks_diff))
+      theme(panel.grid.major = element_line(color = color_grid_breaks_diff),
+            panel.border = element_rect(colour = color_grid_breaks_diff,
+                                        fill = NA, size = 0.5),)
     
     E_leg_diff <- get_legend(E_diff)
 
@@ -495,10 +509,8 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   max <- 6
   ymin_delta <- 2 # 0
   
-  q <- ceiling(quantile(c(df$aldis,
-                          df[[colu_name[1]]],
-                          df[[colu_name[2]]],
-                          df[[colu_name[3]]]),
+  q <- ceiling(quantile(c(df$aldis, df[[colu_name[1]]],
+                          df[[colu_name[2]]], df[[colu_name[3]]]),
                         probs = c(1-1*10^-max))[[1]])
   
   breaks <- function(q) {
@@ -507,12 +519,10 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
     else {breaks <- c(s, q)}
     return(breaks)}
   
-  
   a <- density(df$aldis, adjust = 1, bw = 100, from = 0)
   e0 <- density(df[[colu_name[1]]], adjust = 1, bw = 100, from = 0)
   e1 <- density(df[[colu_name[2]]], adjust = 1, bw = 100, from = 0)
   e2 <- density(df[[colu_name[3]]], adjust = 1, bw = 100, from = 0)
-  
   
   lw <- 0.7
   al <- 1
@@ -556,8 +566,122 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
           panel.grid.major = element_line(linewidth = 0.5, color = "black"))
   
   return(pdf_plot)
-  
 }
+
+
+
+plot_hovm <- function(ptd, ptp, aldis = TRUE, ecday = NULL) {
+  aldis <- TRUE
+  leadtimes <- seq(6, 24, 6)
+  ecday <- 0
+  
+  
+  if (!is.null(ecday)) {
+    leadtimes <- leadtimes + 24*ecday
+  }
+
+  
+  
+  
+  df <- data.frame()
+  for (i in leadtimes) {
+    data <- readRDS(file.path(ptd, "MERGED", sprintf("E_A_2019_2022_%02d.rds", i)))
+    df <- rbind(df, data)
+    rm(data)
+    gc()
+  }
+  
+  
+  
+  
+  
+  if (aldis == TRUE) {
+    df <- rename(df, vari = flash)
+    titl <- "ALDIS"
+    ptp <- file.path(ptp, "Hovm_ALDIS.svg")
+  }
+  
+  if (!is.null(ecday)) {
+    df <- rename(df, vari = litota)
+    titl <- sprintf("ECMWF +%dday", ecday)
+    ptp <- file.path(ptp, sprintf("Hovm_ECMWF_+%dday.svg", ecday))
+  }
+  
+  
+  
+  leadtimes <- seq(6, 72, 6)
+  
+  df <- rename(df, vari = litota)
+  titl <- "ECMWF"
+  ptp <- file.path(ptp, "Hovm_ECMWF.svg")
+  
+  
+  leadtimes <- seq(6, 72, 6)
+  
+  #df <- rename(df, vari = litota)
+  df$vari <- df$litota - df$flash
+  titl <- "ECMWF - ALDIS"
+  ptp <- file.path(ptp, "Hovm_ECMWF-ALDIS.svg")
+  col_hovm_seq <- divergingx_hcl(10, palette = "PiYG",
+                                 rev = FALSE)
+  
+  
+  
+  sums <- aggregate(vari ~ hour + season,
+                    data = df,
+                    FUN = sum)
+  sums$hour[sums$hour == 0] <- 24
+  
+  
+  quants_sums <- quantile(sums$vari, probs = seq(0, 1, 0.1))
+  
+  col_hovm_seq <- sequential_hcl(10, "Grays", rev = TRUE)
+  
+  season_str <- c("DJF", "MAM", "JJA", "SON")
+  season_index <- c(1,2,3,4)
+  
+  
+  digits <- 1
+  scaling <- 1000
+  text_size <- 15
+  color_bg <- "#FFFFFF"
+  
+  labs <- format(sums$vari/scaling, trim = TRUE, digits = digits, scientific = FALSE)
+
+  
+  # geom tile centers around value
+  Hovm <- ggplot(sums, aes(x = season, y = hour , fill = vari)) +
+    geom_raster(hjust = 0.5, vjust = 1) +
+    binned_scale(aesthetics = "fill",
+                 scale_name = "stepsn", 
+                 palette = function(x) col_hovm_seq,
+                 breaks = quants_sums[-c(1, length(quants_sums))],
+                 limits = quants_sums[c(1, length(quants_sums))],
+                 show.limits = TRUE, 
+                 guide = "colorsteps",
+                 labels = ~ format(.x/scaling, digits = digits, scientific = FALSE), #label_scientific(digits = digits), # ~ format_power(.x, digits = 3, format = "engr"), #label_scientific(digits = digits),
+                 name = quote(" \U000026A1 ")# ~ round(.x, 3)
+    ) +
+    scale_x_continuous(name = "Season", breaks = season_index, labels = season_str, limits = c(0.5, 4.5), expand = c(0, 0)) +
+    scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) +
+    geom_label(aes(x = season, y = hour + 3, label = labs), colour = "black", size = 4, fill = "white") +
+    theme(legend.text.align = 1, text = element_text(size = text_size), legend.key.height = unit(1, "cm"))
+  
+  
+  title <- sprintf("Number of %s flashes in the region in %d", titl, scaling)
+  Hovm <- annotate_figure(Hovm, top = text_grob(title, color = "black",
+                                                face = "bold", size = text_size))
+  
+  
+  save_plot(Hovm, ptp, 6, 4.5,
+            saveas = "svgpng", bg = color_bg)
+  
+  
+  
+  }
+
+
+
 
 
 
@@ -788,7 +912,7 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   
   # Preparation for reading in parquet-files
   all_leadtimes <- seq(leadtime, 72, 24)
-  ptm <- c()
+  ptm <- c() # Why is this here?
   x <- list()
   
   # Read in parquet-files and add it each file to the list x
@@ -820,7 +944,7 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
                    year = x[[1]]$year,
                    month = x[[1]]$month)
   
-  # Create month column
+  # Create season column
   df <- df %>%
     mutate(season = case_when(month <=2 | month == 12 ~ 1,
                               month >2 & month <= 5 ~ 2,
@@ -933,7 +1057,6 @@ calc_area_loop <- function(df, ptd) {
   
   return(area_df)
 }
-
 
 
 
