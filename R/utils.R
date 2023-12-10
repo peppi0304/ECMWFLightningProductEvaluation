@@ -13,6 +13,12 @@ library("autoimage")
 library("scales") # for scientific labels and hue_pal
 library("formatdown")
 library("gtable") # add empty gtable to plot_map
+#library("emojifont")
+#library("emoji")
+#library("Cairo")
+#library("fontquiver")
+#library("extrafont")
+#library("utf8")
 Sys.setenv("TZ" = "UTC")
 
 
@@ -119,8 +125,7 @@ plot_map <- function(ptd, ptp, leadtime,
   
 
   # Make quantiles of ALDIS data
-  quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1))
-  quants <- unname(quants)
+  quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
   # Add two more "quantiles for when ECMWF data is outside of those quantiles
   # A above and below "125%-quantile"
   quants <- c(0, 0, quants,
@@ -134,8 +139,10 @@ plot_map <- function(ptd, ptp, leadtime,
   quants_diff <- quantile(c(x[sprintf("E_A_diff_%02d", all_leadtimes[1])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[2])][,1],
                             x[sprintf("E_A_diff_%02d", all_leadtimes[3])][,1]),
-                          probs = seq(0, 1 ,0.1))
-  quants_diff <- unname(quants_diff)
+                          probs = seq(0, 1, 0.1), names = FALSE, type = 5)
+  # Skip if the quantiles are the same
+  if (sum(duplicated(quants))>1 | any(duplicated(quants_diff)))
+    {next}
   
   # Make the color vector, so that the decile around 0 is white and the rest 
   # of the input col_diff are centered around that
@@ -173,7 +180,21 @@ plot_map <- function(ptd, ptp, leadtime,
                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
   
   # Title of the legend
-  legend_title <- quote("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  #li <- emoji("zap") 2607 2608 26A1
+  #legend_title <- quote("\U00002607 "*"(10 km)"^-2*"day"^-1) #emoji("zap")#, quote("(10 km)"^-2*"day"^-1)) #emoji("zap") #"aaa" #emoji("zap") #quote("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  #legend_title <- -as.hexmode("26A1")
+  #legend_title <-  quote("e29aa1")
+  #legend_title <-  emoji("zap")
+  #legend_title <- expression("\U000026A1")
+  #legend_title <- "\u26A1"
+  #legend_title <- as_utf8(legend_title)
+  legend_title <- quote("\U2607 "*"(10 km)"^-2*"day"^-1)
+  
+  #emoji <- "\U000026A1"
+  #legend_title <- iconv(emoji,, "latin1", sub = "Unicode") # "<U+1F604>"
+  
+  #legend_title <- enc2utf8(enc2native(legend_title))
+  #legend_title <- iconv(legend_title,"Unicode","UTF-8")
   
   # Several settings for the plots
   #sep <- 0 # Thickness of gridline #0.03 #.03
@@ -222,7 +243,7 @@ plot_map <- function(ptd, ptp, leadtime,
                         a, c, rnd_sum, text_size,
                         set_sum_xxyy, leadtime,
                         set_leadtime_xxyy1, set_leadtime_xxyy2,
-                        b = quote(" \U000026A1 ") ) {
+                        b =  " \U2607 " ) { # quote(" \U000026A1 ")
 
     return(list(
       
@@ -274,14 +295,13 @@ plot_map <- function(ptd, ptp, leadtime,
   set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
                                set_sum_xxyy, leadtime,
-                               set_leadtime_xxyy1, set_leadtime_xxyy2,
-                               #b = quote(" \U00002607 ")
-                               )
+                               set_leadtime_xxyy1, set_leadtime_xxyy2)
   
   # ALDIS plot A
-  A <- ggplot(data = x) + # x = longitude + 0.05 , y = latitude -0.05
-    geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
-                hjust = raster_hjust, vjust = raster_vjust) + # , color = color_grid, linewidth = sep# linetype = 0, color = color_grid, linewidth = sep #, linetype = "dotted"
+  A <- ggplot(data = x) +
+    #geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
+    #            hjust = raster_hjust, vjust = raster_vjust) +
+    geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
     binned_scale(aesthetics = "fill", scale_name = "stepsn",
                  palette = function(x) col, name = "",
                  breaks = breaks[-c(1,length(breaks))],
@@ -297,7 +317,7 @@ plot_map <- function(ptd, ptp, leadtime,
     set_sum_plots_A +
     theme(panel.grid.major = element_line(color = color_grid_breaks),
           panel.border = element_rect(colour = color_grid_breaks,
-                                      fill = NA, size = 0.5),)
+                                      fill = NA, linewidth = 0.5))
   
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
@@ -359,8 +379,9 @@ plot_map <- function(ptd, ptp, leadtime,
       data = data.frame(longitude = x$longitude, latitude = x$latitude,
                         fil = x[[sprintf("ecmwf_quant_%02d",
                                          all_leadtimes[i])]] )) +
-      geom_raster(aes(x = longitude, y = latitude, fill = fil),
-                  hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
+      #geom_raster(aes(x = longitude, y = latitude, fill = fil),
+      #            hjust = raster_hjust, vjust = raster_vjust) +
+      geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
       binned_scale(aesthetics = "fill", scale_name = "stepsn", 
                    palette = function(x) col, name = "",
                    breaks = breaks[-c(1,length(breaks))],
@@ -379,23 +400,23 @@ plot_map <- function(ptd, ptp, leadtime,
                                keyheight = unit(height_legend, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks),
             panel.border = element_rect(colour = color_grid_breaks,
-                                        fill = NA, size = 0.5),)
+                                        fill = NA, linewidth = 0.5))
     
-    if (i == 3) {E_leg <- get_legend(E)}
     
     # Make ECMWF-ALDIS plots with the difference deciles
     E_diff <- ggplot(
       data = data.frame(longitude = x$longitude, latitude = x$latitude,
                         fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d",
                                          all_leadtimes[i])]] )) +
-      geom_raster(aes(x = longitude, y = latitude, fill = fil),
-                  hjust = raster_hjust, vjust = raster_vjust) + # color = color_grid, linewidth = sep
+      #geom_raster(aes(x = longitude, y = latitude, fill = fil),
+      #            hjust = raster_hjust, vjust = raster_vjust) +
+      geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
       binned_scale(aesthetics = "fill", scale_name = "stepsn", 
                    palette = function(x) col_diff, name = "",
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
                    show.limits = TRUE, guide = "colorsteps",
-                   labels = ~ lab(.x, quants_diff, breaks_diff, rnd_legend), #as.character(round(c(quants_diff[-c(1,length(quants_diff))]), digits = rnd))
+                   labels = ~ lab(.x, quants_diff, breaks_diff, rnd_legend),
                    na.value = color_na_value) +
       geom_sf(data = eu, fill = NA, color = color_border_diff,
               linewidth = width_border) +
@@ -407,9 +428,12 @@ plot_map <- function(ptd, ptp, leadtime,
                                keyheight = unit(height_legend/10*7, "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks_diff),
             panel.border = element_rect(colour = color_grid_breaks_diff,
-                                        fill = NA, size = 0.5),)
+                                        fill = NA, linewidth = 0.5))
     
-    E_leg_diff <- get_legend(E_diff)
+    if (i == 3) {
+      E_leg <- get_legend(E)
+      E_leg_diff <- get_legend(E_diff)}
+    
 
     # Save both plots into a list that is saved into the E_all list
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
@@ -477,7 +501,9 @@ plot_map <- function(ptd, ptp, leadtime,
 plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                      plot_margin_top, plot_margin_right) {
   
-  legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  #legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
+  legend_title <- expression("\U2607 "*"(10 km)"^-2*"day"^-1)
+  
   
   fp <- file.path(ptd, "MERGED",
                   sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
@@ -1281,13 +1307,37 @@ save_plot <- function(AE, ptp, width, height,
     
   } else if (saveas=="svgpng" | saveas == "pngsvg") {
     svglite(ptp, bg = bg, width = width, height = height)
+    #svg(ptp, bg = bg, width = width, height = height)
     #, pointsize = 200, scaling = 1)
     print(AE)
     dev.off()
+    
+    
     #ptp_new <- str_split(ptp, "/")[[1]]
     #ggsave(ptp_new[length(ptp_new)], plot = AE,
     #       path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
     #       width = width, height = height, units = "in")
+    
+    ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "pdf", sep = "")
+    #cairo_pdf(ptp, bg = bg, width = width, height = height, symbolfamily = "symbol")
+    #CairoPDF(ptp, bg = bg, width = width, height = height, family = "Segoe UI Emoji",)
+    pdf(ptp, bg = bg, width = width, height = height) #, encoding = "latin1") #"bytes") #"UTF-8")  #"ISOLatin1.enc")# fonts = "Segoe UI Emoji") #, fonts = postscriptFonts("NotoEmoji-Regular")) #postscriptFonts( #, encoding = "CP1250.enc"
+    print(AE)
+    dev.off()
+    
+    #ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "eps", sep = "")
+    #cairo_ps(ptp, bg = bg, width = width, height = height, symbolfamily = "symbol")
+    #CairoPS(ptp, bg = bg, width = width, height = height)
+    #postscript(ptp, horizontal = FALSE, onefile = FALSE, paper = "special", height = height, width = width)
+    #print(AE)
+    #dev.off()
+    
+    ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "eps", sep = "")
+    
+    ptp_new <- str_split(ptp, "/")[[1]]
+    ggsave(ptp_new[length(ptp_new)], plot = AE,
+           path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
+           width = width, height = height, units = "in")
     
     png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = bg, 
         width = width, height = height, units = "in", res = respng)
