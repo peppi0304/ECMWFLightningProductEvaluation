@@ -141,8 +141,11 @@ plot_map <- function(ptd, ptp, leadtime,
                             x[sprintf("E_A_diff_%02d", all_leadtimes[3])][,1]),
                           probs = seq(0, 1, 0.1), names = FALSE, type = 5)
   # Skip if the quantiles are the same
-  if (sum(duplicated(quants))>1 | any(duplicated(quants_diff)))
-    {next}
+  if (sum(duplicated(quants))>1 | any(duplicated(quants_diff))) {
+    cat("Skipped", "Year:", year, "Season:", season, "Month:", month, "Leadtime:", leadtime)
+    return()
+  }
+  
   
   # Make the color vector, so that the decile around 0 is white and the rest 
   # of the input col_diff are centered around that
