@@ -1,4 +1,4 @@
-rm(list = ls())
+#rm(list = ls())
 
 library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
@@ -974,6 +974,7 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
                    month = x[[1]]$month)
   
   # Create season column
+  # Winter 1, Spring 2, Summer 3, Fall 4
   df <- df %>%
     mutate(season = case_when(month <=2 | month == 12 ~ 1,
                               month >2 & month <= 5 ~ 2,
@@ -1005,17 +1006,14 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
   
   # Check if calc_area_loop and the data.frame's coordinates match up.
   # Otherwise a new area_df.rds must be calculated.
-  if ((all(area_df$longitude == df$longitude) &
-       all(area_df$latitude == df$latitude))) {
-    area_loop <- area_df$area_loop
-    
-  } else if (!(all(area_df$longitude == df$longitude) &
-               all(area_df$latitude == df$latitude))) {
+  if (!(all(area_df$longitude == df$longitude) &
+        all(area_df$latitude == df$latitude))) {
     print("Area needs to be calculated first")
     area_df <- calc_area_loop(df, ptd)
-    area_loop <- area_df$area_loop
   }
-
+  
+  area_loop <- area_df$area_loop
+  
   # Convert ALDIS data to same unit as ECMWF data,
   # so Lightnings of each grid-rectangle within the 6 hour timeframe
   # upscaled to per day and per 100 km^2.
@@ -1048,7 +1046,7 @@ combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
 #'
 #' @return Returns data.frame with longitude, latitude and the corresponding
 #' area caculated for a delta of .1
-calc_area_loop <- function(df, ptd) {
+calc_area_loop <- function(df, ptd, savename = "area_df.rds") {
   # Get the unique coordinated combinations by aggregating data and easy read in
   # for the calc_area function
   x_agg <- aggregate(cbind(aldis) ~ latitude + longitude, data = df, FUN = mean)
@@ -1082,7 +1080,7 @@ calc_area_loop <- function(df, ptd) {
   # corresponding to the data.frame given in combine_leadtimes
   area_df <- data.frame(longitude = df$longitude, latitude = df$latitude,
                         area_loop = area_loop)
-  saveRDS(area_df, file = file.path(ptd, "area_df.rds"))
+  saveRDS(area_df, file = file.path(ptd, savename))
   
   return(area_df)
 }
