@@ -13,12 +13,6 @@ library("autoimage")
 library("scales") # for scientific labels and hue_pal
 library("formatdown")
 library("gtable") # add empty gtable to plot_map
-#library("emojifont")
-#library("emoji")
-#library("Cairo")
-#library("fontquiver")
-#library("extrafont")
-#library("utf8")
 Sys.setenv("TZ" = "UTC")
 
 
@@ -81,7 +75,7 @@ plot_map <- function(ptd, ptp, leadtime,
                      col_diff = divergingx_hcl(17, palette = "PiYG",
                                                rev = FALSE),
                      title = "Lightning",
-                     saveas = "svgpng",
+                     saveas = "pdf",
                      output = FALSE) { 
   
   # Check if only one of the two season or month
@@ -183,21 +177,7 @@ plot_map <- function(ptd, ptp, leadtime,
                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
   
   # Title of the legend
-  #li <- emoji("zap") 2607 2608 26A1
-  #legend_title <- quote("\U00002607 "*"(10 km)"^-2*"day"^-1) #emoji("zap")#, quote("(10 km)"^-2*"day"^-1)) #emoji("zap") #"aaa" #emoji("zap") #quote("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  #legend_title <- -as.hexmode("26A1")
-  #legend_title <-  quote("e29aa1")
-  #legend_title <-  emoji("zap")
-  #legend_title <- expression("\U000026A1")
-  #legend_title <- "\u26A1"
-  #legend_title <- as_utf8(legend_title)
-  legend_title <- quote("\U2607 "*"(10 km)"^-2*"day"^-1)
-  
-  #emoji <- "\U000026A1"
-  #legend_title <- iconv(emoji,, "latin1", sub = "Unicode") # "<U+1F604>"
-  
-  #legend_title <- enc2utf8(enc2native(legend_title))
-  #legend_title <- iconv(legend_title,"Unicode","UTF-8")
+  legend_title <- quote("Flashes "*"(10 km)"^-2*"day"^-1)
   
   # Several settings for the plots
   #sep <- 0 # Thickness of gridline #0.03 #.03
@@ -217,19 +197,19 @@ plot_map <- function(ptd, ptp, leadtime,
   plot_margin_right <- 4.5
   raster_hjust = 1/2 # d_long <- 0.05
   raster_vjust = 1/2 # d_lat <- -0.05
-  set_axis_title <- 0.77
+  #set_axis_title <- 0.77
   set_delta_x <- -.05
   set_delta_y <- +.05
   set_yy <- c(49.75, 50.3) + set_delta_y
-  set_sum_xxyy <- c(16.2 + set_delta_x, 16.4 + set_delta_x, set_yy) # xmin, xmax, ymin, ymax
+  set_sum_xxyy <- c(16.0 + set_delta_x, 16.2 + set_delta_x, set_yy) # xmin, xmax, ymin, ymax
   set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   set_delta <- 1.1
   set_leadtime_xxyy1 <- c(9.7 + set_delta + set_delta_x,
                           10.7 + set_delta + set_delta_x, set_yy) # c(10.5, 11.5, set_yy)
   set_leadtime_xxyy2 <- c(11.4 + set_delta + set_delta_x,
                           12.4 + set_delta + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
-  set_leadtime_xxyy1_diff <- c(11.9 + set_delta_x, 12.9 + set_delta_x, set_yy) # c(11.5, 12.5, set_yy)
-  set_leadtime_xxyy2_diff <- c(13.6 + set_delta_x, 14.6 + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
+  set_leadtime_xxyy1_diff <- c(11.4 + set_delta_x, 12.4 + set_delta_x, set_yy) # c(11.5, 12.5, set_yy)
+  set_leadtime_xxyy2_diff <- c(13.1 + set_delta_x, 14.1 + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
   scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
   scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
@@ -246,7 +226,7 @@ plot_map <- function(ptd, ptp, leadtime,
                         a, c, rnd_sum, text_size,
                         set_sum_xxyy, leadtime,
                         set_leadtime_xxyy1, set_leadtime_xxyy2,
-                        b =  " \U2607 " ) { # quote(" \U000026A1 ")
+                        b = " flashes ") { # " \U2607 " # quote(" \U000026A1 ")
 
     return(list(
       
@@ -276,9 +256,9 @@ plot_map <- function(ptd, ptp, leadtime,
     ))}
   
   
-  set_A <- list(scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
+  set_A <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
                                    limits = scale_limits_x, expand = c(0, 0)),
-                scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
+                scale_y_continuous(name = "", breaks = scale_breaks_y,
                                    limits = scale_limits_y, expand = c(0, 0)))
   
   set_E <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
@@ -292,8 +272,9 @@ plot_map <- function(ptd, ptp, leadtime,
                     text = element_text(size = text_size, color = "black"),
                     panel.background = element_rect(fill = NA, color = NA),
                     panel.ontop = TRUE,
-                    axis.text = element_text(color = "black"),
-                    axis.title.x = element_text(hjust = set_axis_title)))
+                    axis.text = element_text(color = "black")#,
+                    #axis.title.x = element_text(hjust = set_axis_title)
+                    ))
   
   set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
@@ -302,9 +283,9 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # ALDIS plot A
   A <- ggplot(data = x) +
-    #geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
-    #            hjust = raster_hjust, vjust = raster_vjust) +
-    geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
+                hjust = raster_hjust, vjust = raster_vjust) +
+    #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
     binned_scale(aesthetics = "fill", scale_name = "stepsn",
                  palette = function(x) col, name = "",
                  breaks = breaks[-c(1,length(breaks))],
@@ -370,11 +351,18 @@ plot_map <- function(ptd, ptp, leadtime,
                                       set_leadtime_xxyy1_diff,
                                       set_leadtime_xxyy2_diff)
     
+    #if (i == 1) {
+    #  set_legend_name <- list(annotation_custom(
+    #    grob = text_grob(legend_title, size = text_size),
+    #    ymin = 48.2 + set_delta_y, ymax = 48.5 + set_delta_y,
+    #    xmin = 18.2 + set_delta_x, xmax = 18.5 + set_delta_x))
+    #} else {set_legend_name <- list()}
+    
     if (i == 1) {
       set_legend_name <- list(annotation_custom(
         grob = text_grob(legend_title, size = text_size),
         ymin = 48.2 + set_delta_y, ymax = 48.5 + set_delta_y,
-        xmin = 18.2 + set_delta_x, xmax = 18.5 + set_delta_x))
+        xmin = 6.0 + set_delta_x, xmax = 6.3 + set_delta_x))
     } else {set_legend_name <- list()}
     
     # Make ECMWF plots with the quantiles of ALDIS
@@ -382,9 +370,9 @@ plot_map <- function(ptd, ptp, leadtime,
       data = data.frame(longitude = x$longitude, latitude = x$latitude,
                         fil = x[[sprintf("ecmwf_quant_%02d",
                                          all_leadtimes[i])]] )) +
-      #geom_raster(aes(x = longitude, y = latitude, fill = fil),
-      #            hjust = raster_hjust, vjust = raster_vjust) +
-      geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
+      geom_raster(aes(x = longitude, y = latitude, fill = fil),
+                  hjust = raster_hjust, vjust = raster_vjust) +
+      #geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
       binned_scale(aesthetics = "fill", scale_name = "stepsn", 
                    palette = function(x) col, name = "",
                    breaks = breaks[-c(1,length(breaks))],
@@ -395,9 +383,14 @@ plot_map <- function(ptd, ptp, leadtime,
       geom_sf(data = eu, fill = NA, color = color_border,
               linewidth = width_border) +
       set +
-      set_E +
+      {if (i == 3) {list(
+        scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
+                           limits = scale_limits_x, expand = c(0, 0)), # 10^-12
+        scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
+                           limits = scale_limits_y, expand = c(0, 0)))}
+        else {set_E}} +
       set_sum_plots_E +
-      set_legend_name +
+      #set_legend_name +
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend, "mm"))) +
@@ -411,9 +404,9 @@ plot_map <- function(ptd, ptp, leadtime,
       data = data.frame(longitude = x$longitude, latitude = x$latitude,
                         fil = x[[sprintf("ecmwf_aldis_diff_quant_%02d",
                                          all_leadtimes[i])]] )) +
-      #geom_raster(aes(x = longitude, y = latitude, fill = fil),
-      #            hjust = raster_hjust, vjust = raster_vjust) +
-      geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
+      geom_raster(aes(x = longitude, y = latitude, fill = fil),
+                  hjust = raster_hjust, vjust = raster_vjust) +
+      #geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
       binned_scale(aesthetics = "fill", scale_name = "stepsn", 
                    palette = function(x) col_diff, name = "",
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
@@ -426,6 +419,7 @@ plot_map <- function(ptd, ptp, leadtime,
       set +
       set_E +
       set_sum_plots_E_diff +
+      set_legend_name +
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/10*7, "mm"))) +
@@ -455,8 +449,8 @@ plot_map <- function(ptd, ptp, leadtime,
   
   empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
   plot_heights <- c(0.03, 1, 1, 1, 1)
-  plot_width <- 4.9
-  label_x_indent <- 0.11 #0.11
+  plot_width <- 4.9 #4.9
+  label_x_indent <- 0.035 #0.11
 
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
                   A, as_ggplot(leg_pdf_plot), pdf_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
@@ -505,7 +499,7 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                      plot_margin_top, plot_margin_right) {
   
   #legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  legend_title <- expression("\U2607 "*"(10 km)"^-2*"day"^-1)
+  legend_title <- expression("Flashes "*"(10 km)"^-2*"day"^-1)
   
   
   fp <- file.path(ptd, "MERGED",
@@ -1289,14 +1283,20 @@ title_path_maker <- function(ptd, ptp, leadtime, year, title,
 #'
 #'
 save_plot <- function(AE, ptp, width, height,
-                      saveas = "svgpng", bg = color_bg) {
+                      saveas = "pdfpng", bg = color_bg) {
   # Resolution for png files
   respng <- 150
   
   # Save AE plot in either svg, png or both file types
-  if (saveas=="svg") {
+  if (saveas=="pdf") {
     
-    svglite(ptp, bg = bg, width = width, height = height)
+    #svglite(ptp, bg = bg, width = width, height = height)
+    #print(AE)
+    #dev.off()
+    
+    # pdf
+    ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "pdf", sep = "")
+    pdf(ptp, bg = bg, width = width, height = height)
     print(AE)
     dev.off()
     
@@ -1306,19 +1306,15 @@ save_plot <- function(AE, ptp, width, height,
     print(AE)
     dev.off()
     
-  } else if (saveas=="svgpng" | saveas == "pngsvg") {
-    svglite(ptp, bg = bg, width = width, height = height)
-    #svg(ptp, bg = bg, width = width, height = height)
-    #, pointsize = 200, scaling = 1)
-    print(AE)
-    dev.off()
+  } else if (saveas=="pdfpng" | saveas == "pngpdf") {
+    # svg
+    #svglite(ptp, bg = bg, width = width, height = height)
+    ##svg(ptp, bg = bg, width = width, height = height)
+    ##, pointsize = 200, scaling = 1)
+    #print(AE)
+    #dev.off()
     
-    
-    #ptp_new <- str_split(ptp, "/")[[1]]
-    #ggsave(ptp_new[length(ptp_new)], plot = AE,
-    #       path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
-    #       width = width, height = height, units = "in")
-    
+    # pdf
     ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "pdf", sep = "")
     #cairo_pdf(ptp, bg = bg, width = width, height = height, symbolfamily = "symbol")
     #CairoPDF(ptp, bg = bg, width = width, height = height, family = "Segoe UI Emoji",)
@@ -1326,6 +1322,7 @@ save_plot <- function(AE, ptp, width, height,
     print(AE)
     dev.off()
     
+    # eps with cairo
     #ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "eps", sep = "")
     #cairo_ps(ptp, bg = bg, width = width, height = height, symbolfamily = "symbol")
     #CairoPS(ptp, bg = bg, width = width, height = height)
@@ -1333,13 +1330,14 @@ save_plot <- function(AE, ptp, width, height,
     #print(AE)
     #dev.off()
     
-    ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "eps", sep = "")
+    # eps
+    #ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "eps", sep = "")
+    #ptp_new <- str_split(ptp, "/")[[1]]
+    #ggsave(ptp_new[length(ptp_new)], plot = AE,
+    #       path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
+    #       width = width, height = height, units = "in")
     
-    ptp_new <- str_split(ptp, "/")[[1]]
-    ggsave(ptp_new[length(ptp_new)], plot = AE,
-           path = paste(ptp_new[1:length(ptp_new)-1], collapse = "/"),
-           width = width, height = height, units = "in")
-    
+    # png
     png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = bg, 
         width = width, height = height, units = "in", res = respng)
     print(AE)
