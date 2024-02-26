@@ -140,6 +140,22 @@ plot_map <- function(ptd, ptp, leadtime,
     return()
   }
   
+  ##length(col)==length(quants)-1
+  
+  #uniq_quants <- sort(unique(quants))
+  
+  #uniq_lab <- match(uniq_quants, quants)-2
+  ##uniq_breaks <- c( uniq_lab-0.5, uniq_lab[length(uniq_lab)]+0.5 )
+  
+  #breaks <- seq(-0.5, length(col)-0.5, 1)
+  #labels <- breaks[-length(breaks)] + 0.5
+  
+  #x$aldis_quant <- as.numeric(as.character(
+  #  cut(x$aldis,
+  #      uniq_quants, labels = uniq_lab[-1], #-1
+  #      include.lowest = TRUE, right = TRUE)
+  #))
+  #x$aldis_quant[x$aldis==quants[1]] <- labels[1]
   
   # Make the color vector, so that the decile around 0 is white and the rest 
   # of the input col_diff are centered around that
@@ -162,7 +178,7 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks, rnd) {
-    return( format( round(quants[match(x, breaks)], rnd), nsmall = 2 ) )
+    return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
   }
   
   # Create dummy quantiles inbetween the dummy breaks where the quantiles are
@@ -177,39 +193,34 @@ plot_map <- function(ptd, ptp, leadtime,
                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
   
   # Title of the legend
-  legend_title <- quote("Flashes "*"(10 km)"^-2*"day"^-1)
+  legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
   
   # Several settings for the plots
   #sep <- 0 # Thickness of gridline #0.03 #.03
   rnd_legend <- 2
   rnd_sum <- 0
-  text_size <- 15
-  color_bg <- "#FFFFFF" #  "#FFFFFF" # "gray50"
+  text_size <- 17 #15 17
+  color_bg <- "#FFFFFF" #"transparent" # #  "#FFFFFF" # "gray50"
   #color_grid <- NA # Gridline color #"gray50" # The lower the number the darker
   color_border <- "black"#"gray70"
   color_border_diff <- "gray30"
-  color_na_value <- "black"
+  color_na_value <- "orange"
   color_grid_breaks <- "gray30"
   color_grid_breaks_diff <- "gray70"
-  height_legend <- 6
+  height_legend <- 15
   width_border <- .5
   plot_margin_top <- 2
   plot_margin_right <- 4.5
   raster_hjust = 1/2 # d_long <- 0.05
   raster_vjust = 1/2 # d_lat <- -0.05
   #set_axis_title <- 0.77
-  set_delta_x <- -.05
+  set_delta_x <- +0.9
   set_delta_y <- +.05
   set_yy <- c(49.75, 50.3) + set_delta_y
-  set_sum_xxyy <- c(16.0 + set_delta_x, 16.2 + set_delta_x, set_yy) # xmin, xmax, ymin, ymax
-  set_sum_unit <- quote("day"^-1) # expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  set_delta <- 1.1
-  set_leadtime_xxyy1 <- c(9.7 + set_delta + set_delta_x,
-                          10.7 + set_delta + set_delta_x, set_yy) # c(10.5, 11.5, set_yy)
-  set_leadtime_xxyy2 <- c(11.4 + set_delta + set_delta_x,
-                          12.4 + set_delta + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
-  set_leadtime_xxyy1_diff <- c(11.4 + set_delta_x, 12.4 + set_delta_x, set_yy) # c(11.5, 12.5, set_yy)
-  set_leadtime_xxyy2_diff <- c(13.1 + set_delta_x, 14.1 + set_delta_x, set_yy) # c(13.5, 14.5, set_yy)
+  set_sum_xxyy <- c(15.7, 15.7, set_yy) # xmin, xmax, ymin, ymax
+  set_sum_unit <- quote("day"^-1)
+  set_leadtime_xxyy1 <- c(10.3 + set_delta_x, 11.3 + set_delta_x, set_yy)
+  set_leadtime_xxyy1_diff <- c(10.6 + set_delta_x, 11.6 + set_delta_x, set_yy)
   scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
   scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
@@ -225,7 +236,7 @@ plot_map <- function(ptd, ptp, leadtime,
   sum_plots <- function(scale_limits_x, scale_limits_y,
                         a, c, rnd_sum, text_size,
                         set_sum_xxyy, leadtime,
-                        set_leadtime_xxyy1, set_leadtime_xxyy2,
+                        set_leadtime_xxyy1,
                         b = " flashes ") { # " \U2607 " # quote(" \U000026A1 ")
 
     return(list(
@@ -242,66 +253,71 @@ plot_map <- function(ptd, ptp, leadtime,
         ymin = set_sum_xxyy[3], ymax = set_sum_xxyy[4]),
       
       annotation_custom(
-        grob = text_grob(sprintf("%02d to %02d UTC", leadtime-6, leadtime),
+        grob = text_grob(sprintf("%02d to %02d UTC (+%02d to +%02dh)",
+                                 leadtime-6, leadtime, leadtime-6, leadtime),
                          size = text_size),
         xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
-        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4]),
-      
-      annotation_custom(
-        grob = text_grob(sprintf("(+%02d to +%02dh)", leadtime-6, leadtime),
-                         size = text_size),
-        xmin = set_leadtime_xxyy2[1], xmax = set_leadtime_xxyy2[2],
-        ymin = set_leadtime_xxyy2[3], ymax = set_leadtime_xxyy2[4])
+        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4])
       
     ))}
   
   
-  set_A <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
+  set_scale <- list(scale_x_continuous(labels = ~ format(round(.x, 1)),
+                                   name = "",
+                                   breaks = scale_breaks_x,
                                    limits = scale_limits_x, expand = c(0, 0)),
-                scale_y_continuous(name = "", breaks = scale_breaks_y,
-                                   limits = scale_limits_y, expand = c(0, 0)))
-  
-  set_E <- list(scale_x_continuous(name = "", breaks = scale_breaks_x,
-                                   limits = scale_limits_x, expand = c(0, 0)), # 10^-12
-                scale_y_continuous(name = "", breaks = scale_breaks_y,
+                scale_y_continuous(labels = ~ format(round(.x, 1)),
+                                   name = "",
+                                   breaks = scale_breaks_y,
                                    limits = scale_limits_y, expand = c(0, 0)))
   
   set <- list(theme(legend.position = "right",
-                    plot.margin = grid::unit(c(plot_margin_top,
-                                               plot_margin_right, 0, 0), "mm"),
+                    plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
                     text = element_text(size = text_size, color = "black"),
-                    panel.background = element_rect(fill = NA, color = NA),
+                    panel.background = element_rect(fill = "transparent",
+                                                    color = NA_character_),
                     panel.ontop = TRUE,
-                    axis.text = element_text(color = "black")#,
+                    
+                    panel.grid.major = element_line(color = color_grid_breaks),
+                    panel.border = element_rect(colour = color_grid_breaks,
+                                                fill = NA, linewidth = 0.5),
+                    
+                    panel.grid.minor = element_blank(), # get rid of minor grid
+                    axis.text = element_text(color = "black"),
                     #axis.title.x = element_text(hjust = set_axis_title)
+                    plot.background = element_rect(fill = "transparent",
+                                                   colour = NA_character_), # necessary to avoid drawing plot outline
+                    legend.background = element_rect(fill = "transparent",
+                                                     colour = NA_character_),
+                    legend.box.background = element_rect(fill = "transparent",
+                                                         colour = NA_character_)
                     ))
+  
+  set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
+                                  palette = function(x) col, name = "",
+                                  breaks = breaks[-c(1,length(breaks))],
+                                  limits = c(breaks[1], breaks[length(breaks)]),
+                                  show.limits = TRUE, guide = "colorsteps",
+                                  # labels function gets called two times because of show.limits = TRUE
+                                  labels = ~ lab(.x, quants, breaks, rnd_legend),
+                                  na.value = color_na_value),
+                       geom_sf(data = eu, fill = NA, color = color_border,
+                               linewidth = width_border))
   
   set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
                                set_sum_xxyy, leadtime,
-                               set_leadtime_xxyy1, set_leadtime_xxyy2)
+                               set_leadtime_xxyy1)
   
   # ALDIS plot A
   A <- ggplot(data = x) +
     geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
                 hjust = raster_hjust, vjust = raster_vjust) +
     #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
-    binned_scale(aesthetics = "fill", scale_name = "stepsn",
-                 palette = function(x) col, name = "",
-                 breaks = breaks[-c(1,length(breaks))],
-                 limits = c(breaks[1], breaks[length(breaks)]),
-                 show.limits = TRUE, guide = "colorsteps",
-                 # labels function gets called two times because of show.limits = TRUE
-                 labels = ~ lab(.x, quants, breaks, rnd_legend),
-                 na.value = color_na_value) + 
-    geom_sf(data = eu, fill = NA, color = color_border,
-            linewidth = width_border) +
+    set_bin_sf +
     set +
-    set_A +
-    set_sum_plots_A +
-    theme(panel.grid.major = element_line(color = color_grid_breaks),
-          panel.border = element_rect(colour = color_grid_breaks,
-                                      fill = NA, linewidth = 0.5))
+    set_scale +
+    set_sum_plots_A
   
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
@@ -310,12 +326,14 @@ plot_map <- function(ptd, ptp, leadtime,
   
   # Loop over all leadtimes and make column where the quantiles lie between
   for (i in seq(1, length(all_leadtimes), 1)) {
-    # 
+    # i = 3
     colu_name <- sprintf("E%02d", all_leadtimes[i])
     
     #
     if (any( x[[colu_name]] > quants[length(quants)] )) {
       warning("ECMWF data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
+    if (any( x[[colu_name]] < quants[1] )) {
+      warning("ECMWF data is under the 0%-quantile of the ALDIS data and will be plotted as NA value")}
     
     if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
       warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
@@ -341,29 +359,14 @@ plot_map <- function(ptd, ptp, leadtime,
                                  x[[colu_name]],
                                  set_sum_unit, rnd_sum, text_size,
                                  set_sum_xxyy, leadtime,
-                                 set_leadtime_xxyy1, set_leadtime_xxyy2)
+                                 set_leadtime_xxyy1)
     
     set_sum_plots_E_diff <- sum_plots(scale_limits_x, scale_limits_y,
                                       x[[sprintf("E_A_diff_%02d",
                                                  all_leadtimes[i])]],
                                       set_sum_unit, rnd_sum, text_size,
                                       set_sum_xxyy, leadtime,
-                                      set_leadtime_xxyy1_diff,
-                                      set_leadtime_xxyy2_diff)
-    
-    #if (i == 1) {
-    #  set_legend_name <- list(annotation_custom(
-    #    grob = text_grob(legend_title, size = text_size),
-    #    ymin = 48.2 + set_delta_y, ymax = 48.5 + set_delta_y,
-    #    xmin = 18.2 + set_delta_x, xmax = 18.5 + set_delta_x))
-    #} else {set_legend_name <- list()}
-    
-    if (i == 1) {
-      set_legend_name <- list(annotation_custom(
-        grob = text_grob(legend_title, size = text_size),
-        ymin = 48.2 + set_delta_y, ymax = 48.5 + set_delta_y,
-        xmin = 6.0 + set_delta_x, xmax = 6.3 + set_delta_x))
-    } else {set_legend_name <- list()}
+                                      set_leadtime_xxyy1_diff)
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(
@@ -373,30 +376,23 @@ plot_map <- function(ptd, ptp, leadtime,
       geom_raster(aes(x = longitude, y = latitude, fill = fil),
                   hjust = raster_hjust, vjust = raster_vjust) +
       #geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
-      binned_scale(aesthetics = "fill", scale_name = "stepsn", 
-                   palette = function(x) col, name = "",
-                   breaks = breaks[-c(1,length(breaks))],
-                   limits = c(breaks[1], breaks[length(breaks)]),
-                   show.limits = TRUE, guide = "colorsteps",
-                   labels = ~ lab(.x, quants, breaks, rnd_legend),
-                   na.value = color_na_value) +
-      geom_sf(data = eu, fill = NA, color = color_border,
-              linewidth = width_border) +
+      set_bin_sf +
       set +
       {if (i == 3) {list(
-        scale_x_continuous(name = "Longitude", breaks = scale_breaks_x,
-                           limits = scale_limits_x, expand = c(0, 0)), # 10^-12
-        scale_y_continuous(name = "Latitude", breaks = scale_breaks_y,
-                           limits = scale_limits_y, expand = c(0, 0)))}
-        else {set_E}} +
+        scale_x_continuous(labels = ~ format(round(.x, 1)),
+                           name = "Longitude (°E)",
+                           breaks = scale_breaks_x,
+                           limits = scale_limits_x, expand = c(0, 0)),
+        scale_y_continuous(labels = ~ format(round(.x, 1)),
+                           name = "Latitude (°N)",
+                           breaks = scale_breaks_y,
+                           limits = scale_limits_y, expand = c(0, 0))
+                           )}
+        else {set_scale}} +
       set_sum_plots_E +
-      #set_legend_name +
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
-                               keyheight = unit(height_legend, "mm"))) +
-      theme(panel.grid.major = element_line(color = color_grid_breaks),
-            panel.border = element_rect(colour = color_grid_breaks,
-                                        fill = NA, linewidth = 0.5))
+                               keyheight = unit(height_legend, "mm")))
     
     
     # Make ECMWF-ALDIS plots with the difference deciles
@@ -417,9 +413,12 @@ plot_map <- function(ptd, ptp, leadtime,
       geom_sf(data = eu, fill = NA, color = color_border_diff,
               linewidth = width_border) +
       set +
-      set_E +
+      set_scale +
       set_sum_plots_E_diff +
-      set_legend_name +
+      {if (i == 1) {list(annotation_custom(
+        grob = text_grob(legend_title, size = text_size),
+        ymin = 49.4 , ymax = 49.7,
+        xmin = 5.9, xmax = 6.1))}} +
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/10*7, "mm"))) +
@@ -427,20 +426,19 @@ plot_map <- function(ptd, ptp, leadtime,
             panel.border = element_rect(colour = color_grid_breaks_diff,
                                         fill = NA, linewidth = 0.5))
     
+    
     if (i == 3) {
       E_leg <- get_legend(E)
       E_leg_diff <- get_legend(E_diff)}
     
-
     # Save both plots into a list that is saved into the E_all list
     E_all[[length(E_all)+1]] <- list(E = E, E_diff = E_diff)
     rm(E, E_diff)
     
   }
   
-  #leg <- gtable_combine(E_leg, E_leg_diff)
-  leg <- cbind(E_leg, E_leg_diff)
-  #leg <- E_leg
+  leg <- as_ggplot(cbind(E_leg, E_leg_diff))
+  
   
   pdf_plot <- plot_pdf(ptd, leadtime, year, season, month, text_size,
                        plot_margin_top, plot_margin_right)
@@ -448,13 +446,14 @@ plot_map <- function(ptd, ptp, leadtime,
   #pdf_plot <- rectGrob(gp = gpar(col = NA))
   
   empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
-  plot_heights <- c(0.03, 1, 1, 1, 1)
-  plot_width <- 4.9 #4.9
-  label_x_indent <- 0.035 #0.11
-
+  plot_heights <- c(0.042, 1, 1, 1, 1)
+  plot_width <- 3.7 #4.9 3.4
+  label_x_indent <- c(rep(c(0,0,-0.07),5)) #0.11 0.035 0.022
+  label_y_indent <- 1.01
+  
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
                   A, as_ggplot(leg_pdf_plot), pdf_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
-                  E_all[[1]]$E, as_ggplot(leg), E_all[[1]]$E_diff,
+                  E_all[[1]]$E, leg, E_all[[1]]$E_diff,
                   E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff,
                   E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff,
                   labels = c("", "", "",
@@ -462,11 +461,15 @@ plot_map <- function(ptd, ptp, leadtime,
                              "ECMWF +0 day", "", "ECMWF - ALDIS +0 day",
                              "ECMWF +1 day", "", "ECMWF - ALDIS +1 day",
                              "ECMWF +2 day", "", "ECMWF - ALDIS +2 day"),
+                  font.label = list(size = text_size, color = "black",
+                                    face = "bold", family = NULL),
                   nrow = 5, ncol = 3,
                   heights = plot_heights,
-                  widths = c(plot_width, 1, plot_width), legend = "none",
-                  label.x = label_x_indent, hjust = 0,
-                  vjust = 0, font.label = list(size = text_size))
+                  widths = c(plot_width, 1, plot_width+0.19), legend = "none",
+                  label.x = label_x_indent, label.y = label_y_indent,
+                  hjust = 0, vjust = 0#, font.label = list(size = text_size)
+                  ) #+
+    #theme(plot.margin = margin(0,0,0,0, "mm"))
   
   # Get title and path to plot from the title_path_maker variable
   title <- tpm$title
@@ -499,7 +502,7 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                      plot_margin_top, plot_margin_right) {
   
   #legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
-  legend_title <- expression("Flashes "*"(10 km)"^-2*"day"^-1)
+  legend_title <- expression("flashes "*"(10 km)"^-2*" day"^-1)
   
   
   fp <- file.path(ptd, "MERGED",
@@ -581,10 +584,13 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
                        trans = "log10",
                        expand = c(0, 0) ) +
     theme(legend.position = "right",
-          plot.margin = grid::unit(c(plot_margin_top,
-                                     plot_margin_right, 5, 0), "mm"),
+          plot.margin = grid::unit(c(0,
+                                     0, 6, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
-          panel.background = element_rect(fill = NA, color = NA),
+          #plot.background = element_rect(fill = "transparent",
+          #                               colour = NA_character_),
+          panel.background = element_rect(fill = "transparent",
+                                          colour = NA_character_),
           axis.text = element_text(color = "black"),
           panel.grid.major = element_line(linewidth = 0.5, color = "black"))
   
