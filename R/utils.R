@@ -1,4 +1,4 @@
-#rm(list = ls())
+rm(list = ls())
 
 library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
@@ -530,7 +530,7 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   # All leadtimes for each day
   all_leadtimes <- seq(leadtime, 72, 24)
   # 
-  colu_name <- sprintf("E%02d", all_leadtimes)
+  colu_name <- sprintf("litota_%02d", all_leadtimes)
   
   max <- 6
   ymin_delta <- 2 # 0
@@ -905,186 +905,6 @@ number_of_days <- function(year, season = NULL, month = NULL) {
 
 
 
-#' Combine Leadtimes
-#' 
-#' Takes the parquet-files merged by merge_data.py and combines the leadtimes
-#' from each day of the same time of the day.
-#'
-#' @param ptd Path To Data: Within that folder there should be a MERGED folder
-#' where the parquet-files are stored.
-#' @param leadtime The leadtime to be combined over. The data is the leadtime
-#' and the previous 6 hours before that leadtime.
-#' @param output logical: When TRUE will return dataframe
-#' with the combined leadtimes.
-#'
-#' @return See output variable
-#' @export
-#'
-#' @examples
-#' # Combine leadtimes in E:/project/data/MERGED of the 0 to 6th our of the day.
-#' combine_leadtimes("E:/project/data", 6)
-#' # Combine leadtimes of the afternoon hours 12 to 18
-#' # and have the dataframe returned.
-#' combine_leadtimes("E:/project/data", 18, output = TRUE)
-combine_leadtimes <- function(ptd, leadtime, output = FALSE) {
-  # Set system time to UTC
-  Sys.setenv("TZ" = "UTC")
-  # Yearrng should be 2018 to 2022 from the parquet-files
-  # so one has 4 full years 
-  # of data and data has no timesteps missing because leadtimes of
-  # ECMWF data was in the year before, in that case 2018
-  yearrng <- c(2018, 2022)
-  # Check if valid leadtime was selected
-  if (!any(leadtime == c(6, 12, 18, 24))) {
-    stop("Leadtime can only be 6, 12, 18 or 24.")
-  }
-  
-  # Preparation for reading in parquet-files
-  all_leadtimes <- seq(leadtime, 72, 24)
-  ptm <- c() # Why is this here?
-  x <- list()
-  
-  # Read in parquet-files and add it each file to the list x
-  for (leadtim in all_leadtimes) {
-    ptm <- file.path(ptd, "MERGED",
-                     sprintf("EC_ALD_%d_%d_+%02d.parquet",
-                             yearrng[1], yearrng[2], leadtim))
-    x[[length(x)+1]] <- read_parquet(ptm)
-  }
-  
-  # Check time and flashes of ALDIS data for equality
-  # between the first leadtime and all the others
-  for (i in seq(2, length(all_leadtimes), 1) ) {
-    if (sum(x[[1]]$time != x[[i]]$time) != 0 |
-        sum(x[[1]]$flash != x[[i]]$flash) != 0) {
-      stop(sprintf("Time or Aldis data doesn't match up
-                   between the leadtime +6 and +%02d", i * 24))
-    }
-  }
-  
-  # Create a new data.frame where the leadtimes are combined into.
-  # Time, coordinate and ALDIS columns are the same
-  # for all leadtimes so only once needed.
-  # Rename flash to ALDIS
-  df <- data.frame(time = x[[1]]$time,
-                   longitude = x[[1]]$longitude,
-                   latitude = x[[1]]$latitude,
-                   aldis = x[[1]]$flash,
-                   year = x[[1]]$year,
-                   month = x[[1]]$month)
-  
-  # Create season column
-  # Winter 1, Spring 2, Summer 3, Fall 4
-  df <- df %>%
-    mutate(season = case_when(month <=2 | month == 12 ~ 1,
-                              month >2 & month <= 5 ~ 2,
-                              month >5 & month <= 8 ~ 3,
-                              month >8 & month <= 11 ~ 4))
-
-  # Conversion of ECMWF and ALDIS data to equivalent units
-  # Conversion from per km^2 to per 100 km^2
-  conv <- 100
-  
-  # Names for the columns of ECMWF leadtimes
-  i_string <- paste0("E", sprintf("%02d", all_leadtimes))
-  # Loop to insert the ECMWF leadtimes into the data.frame and convert unit
-  for (i in seq(1, length(all_leadtimes), 1)) {
-    df[[i_string[i]]] <- x[[i]]$litota6*conv
-  }
-  # Remove x list to save RAM and call gc() for RStudio to clean up
-  rm(x)
-  gc()
-  
-  
-  # For conversion of ALDIS data area of each grid-rectangle is needed.
-  if (file.exists(file.path(ptd, "area_df.rds"))) {
-    area_df <- readRDS(file.path(ptd, "area_df.rds"))
-  } else if (!file.exists(file.path(ptd, "area_df.rds"))) {
-    print("Area needs to be calculated first")
-    area_df <- calc_area_loop(df, ptd)
-  }
-  
-  # Check if calc_area_loop and the data.frame's coordinates match up.
-  # Otherwise a new area_df.rds must be calculated.
-  if (!(all(area_df$longitude == df$longitude) &
-        all(area_df$latitude == df$latitude))) {
-    print("Area needs to be calculated first")
-    area_df <- calc_area_loop(df, ptd)
-  }
-  
-  area_loop <- area_df$area_loop
-  
-  # Convert ALDIS data to same unit as ECMWF data,
-  # so Lightnings of each grid-rectangle within the 6 hour timeframe
-  # upscaled to per day and per 100 km^2.
-  df$aldis <- df$aldis/area_loop*4*conv # *4 from "per 6 hours" to "per day"
-  
-  # Save data.frame with all the combined leadtimes
-  saveRDS(df,
-          file = file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds",
-                                                  (leadtime -6), leadtime)))
-  # In function aggregate_data data.frame will be passed on directly
-  if (output) {
-    return(df)
-  }
-  
-}
-
-
-
-
-#' Calculate area of grid rectangles for conversion of ALDIS data for the 
-#' long data.frame of combine_leatimes.
-#' 
-#' This is a workaround for the calc_area function because the
-#' calc_area function does not work on such a long timeseries
-#' given in combine_leadtimes
-#'
-#' @param df data.frame from combine_leadtimes as input
-#' @param ptd Path To Data: calculated area_df.rds file will also be stored
-#' within that folder
-#'
-#' @return Returns data.frame with longitude, latitude and the corresponding
-#' area caculated for a delta of .1
-calc_area_loop <- function(df, ptd, savename = "area_df.rds") {
-  # Get the unique coordinated combinations by aggregating data and easy read in
-  # for the calc_area function
-  x_agg <- aggregate(cbind(aldis) ~ latitude + longitude, data = df, FUN = mean)
-  area <- calc_area(x_agg)
-  # Make an empty vector where all areas calculated will be set into for the
-  # whole length of the data.frame in combine_leadtimes
-  area_loop <- vector("numeric", length(df$longitude))
-  
-  
-  # Length of the loop where the unique pairs of coordinates
-  # are chosen from x_agg
-  length_x_agg <- length(x_agg$latitude)
-  # Loop to place the areas into the correct pair of coordinates of
-  # the much longer data.frame df
-  for (i in seq(1, length_x_agg, 1)) {
-    index_loop <- which(x_agg$longitude[i] == df$longitude &
-                        x_agg$latitude[i] == df$latitude)
-    area_loop[index_loop] <- area[i]
-    
-    print(paste0(round(i/length_x_agg*100, 1), "% done subsetting area"))
-    rm(index_loop)
-  }
-  
-  # Check if any area was not replaced with a proper value
-  if (any(area_loop==0)) {
-    stop("Some area was not replaced with a proper area and is instead 0.")
-  }
-  
-  
-  # Make one data.frame of the coordinates and areas
-  # corresponding to the data.frame given in combine_leadtimes
-  area_df <- data.frame(longitude = df$longitude, latitude = df$latitude,
-                        area_loop = area_loop)
-  saveRDS(area_df, file = file.path(ptd, savename))
-  
-  return(area_df)
-}
-
 
 
 #' Aggregate data from combine_leadtimes
@@ -1143,11 +963,12 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
   # Read in the corresponding combined_leadtimes data.frame file
   fp <- file.path(ptd, "MERGED",
                   sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
-  if (file.exists(fp)) {
-    df <- readRDS(fp)
-  } else if (!file.exists(fp)) {
-    df <- combine_leadtimes(ptd, leadtime, output = TRUE)
-  }
+  df <- readRDS(fp)
+  #if (file.exists(fp)) {
+  #  df <- readRDS(fp)
+  #} else if (!file.exists(fp)) {
+  #  df <- combine_leadtimes(ptd, leadtime, output = TRUE)
+  #}
   
   x <- df
   # Make sequence out of year vector so all years are subselected
@@ -1156,7 +977,7 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
   # Rename leadtime columns of ECMWF to E1, E2 and E3 for
   # generalized aggregating code
   all_leadtimes <- seq(leadtime, 72, 24)
-  i_string <- paste0("E", sprintf("%02d", all_leadtimes))
+  i_string <- paste0("litota_", sprintf("%02d", all_leadtimes))
   # Rename columns
   for (i in seq(1, length(i_string), 1)) {
     colnames(x)[colnames(x) == i_string[i]] <- sprintf("E%d", i)
@@ -1198,7 +1019,7 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
       xx[[sprintf("E%d", i)]] - xx$aldis
   }
 
-  
+  i_string <- paste0("E", sprintf("%02d", all_leadtimes))
   # Rename columns back
   for (i in seq(1, length(i_string), 1)) {
     colnames(xx)[colnames(xx) ==  sprintf("E%d", i)] <- i_string[i]
@@ -1358,6 +1179,31 @@ save_plot <- function(AE, ptp, width, height,
 
 
 
+calc_area_time <- function(data) { #, ptd, savename = "area_df.rds"
+  ulong <- unique(data$longitude)
+  ulat <- unique(data$latitude)
+  utime <- unique(data$time)
+  
+  df_area <- expand.grid(longitude = ulong, latitude = ulat)
+  df_area <- calc_area(df_area)
+  
+  df_area_time <- crossing(df_area, time = utime)
+  
+  data <- inner_join(data, df_area_time, by = c("time", "longitude", "latitude"))
+  data <- arrange(data, time, longitude, latitude)
+  data <- relocate(data, time, longitude, latitude)
+  
+  #data <- data %>%
+  #  inner_join(df_area_time, by = c("time", "longitude", "latitude")) %>%
+  #  arrange(time, longitude, latitude) %>%
+  #  relocate(time, longitude, latitude)
+  
+  return(data)
+}
+
+
+
+
 #' Calculate area
 #' 
 #' for given longitude and latitude and its gridsize delta
@@ -1374,17 +1220,17 @@ save_plot <- function(AE, ptp, width, height,
 calc_area <- function(data, delta = .1) {
   d2 <- delta / 2
   lst <- map2(data$longitude, data$latitude,
-                     function(x, y) {
-                       list(
-                         cbind(
-                           x + c(-d2, d2, d2, -d2, -d2),
-                           y + c(-d2, -d2, d2, d2, -d2)
-                         )
-                       )
-                     }
+              function(x, y) {
+                list(
+                  cbind(
+                    x + c(-d2, d2, d2, -d2, -d2),
+                    y + c(-d2, -d2, d2, d2, -d2)
+                  )
+                )
+              }
   )
   lst <- map(lst, st_polygon)
   lst <- st_sfc(lst, crs = st_crs(4326))
-  area <- as.numeric(set_units(st_area(lst), km^2))
-  return(area)
+  data$area <- as.numeric(set_units(st_area(lst), km^2))
+  return(data)
 }
