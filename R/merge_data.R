@@ -43,9 +43,6 @@ for (year in seq(2019, 2022, 1)) {
     ald_nc$dim[[which(ald_nc_names == "longitude")]]$vals <-round(ald_nc$dim[[which(ald_nc_names == "longitude")]]$vals, 1)
     ald_nc$dim[[which(ald_nc_names == "latitude")]]$vals <- round(ald_nc$dim[[which(ald_nc_names == "latitude")]]$vals, 1)
     ald_nc$dim[[which(ald_nc_names == "time")]]$vals <- ymd("1970-01-01") + hours(ald_nc$dim[[which(ald_nc_names == "time")]]$vals)
-    # Rename to just lon and lat
-    ald_nc$dim[[which(ald_nc_names == "longitude")]]$name <- substr(ald_nc$dim[[which(ald_nc_names == "longitude")]]$name, 1, 3)
-    ald_nc$dim[[which(ald_nc_names == "latitude")]]$name <- substr(ald_nc$dim[[which(ald_nc_names == "latitude")]]$name, 1, 3)
     
     # Make all indices for the data frame
     indices <- expand.grid(ald_nc$dim[[1]]$vals,
@@ -70,10 +67,10 @@ for (year in seq(2019, 2022, 1)) {
 }
 
 # Sort data by time then lon then lat
-ald <- arrange(ald, time, lon, lat)
+ald <- arrange(ald, time, longitude, latitude)
 # Rearrange the different columns
-ald <- ald[, c("time", "lon", "lat", "as.vector.data.")]
-colnames(ald)[4] <- "flash"
+ald <- ald[, c("time", "longitude", "latitude", "as.vector.data.")]
+colnames(ald)[which(colnames(ald)=="as.vector.data.")] <- "aldis_abs"
 
 
 
@@ -85,137 +82,125 @@ colnames(ald)[4] <- "flash"
 
 
 
-for (leadtime in seq(6, 72, 6)) { #seq(6, 72, 6)
-  #leadtime <- 6; year <- 2019
+for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
+  #leadtime <- 6; #year <- 2019
+  triplet <- seq(leadtime, 72, 24)
   
 
-  # ECMWF -------------------------------------------------------------------
-
-  df <- data.frame()
-  for (year in seq(2018, 2022, 1)) {
-    # Open netcdf file
-    if (year == 2018) {
-      nc <- nc_open(file.path(ptd, "ECMWF",
-              sprintf("lightning_litota6_%d_fromJune06_%d.nc", year, leadtime)))
-    } else {
-      nc <- nc_open(file.path(ptd, "ECMWF",
-              sprintf("lightning_litota6_%d_%d.nc", year, leadtime)))
+  
+  for (tri in triplet) {
+    # tri <- triplet[1]
+    # tri <- triplet[2]
+    # tri <- triplet[3]
+    # ECMWF -------------------------------------------------------------------
+    
+    
+    df <- data.frame()
+    for (year in seq(2018, 2022, 1)) {
+      # Open netcdf file
+      if (year == 2018) {
+        nc <- nc_open(file.path(ptd, "ECMWF",
+                                sprintf("lightning_litota6_%d_fromJune06_%d.nc", year, tri)))
+      } else {
+        nc <- nc_open(file.path(ptd, "ECMWF",
+                                sprintf("lightning_litota6_%d_%d.nc", year, tri)))
+      }
+      #lon <- round(ncvar_get(nc, "longitude"), 1)
+      #lat <- round(ncvar_get(nc, "latitude"), 1)
+      #time <- ncvar_get(nc, "time")
+      #time <- ymd("1900-01-01") + hours(time)
+      # Get the actual data from the netcdf file
+      data <- ncvar_get(nc)
+      
+      # Get names of the dimensions in order
+      nc_names <- c(nc$dim[[1]]$name, nc$dim[[2]]$name, nc$dim[[3]]$name)
+      # Round longitude and latitude and convert time
+      nc$dim[[which(nc_names == "longitude")]]$vals <- round(nc$dim[[which(nc_names == "longitude")]]$vals, 1)
+      nc$dim[[which(nc_names == "latitude")]]$vals <- round(nc$dim[[which(nc_names == "latitude")]]$vals, 1)
+      nc$dim[[which(nc_names == "time")]]$vals <- ymd("1900-01-01") + hours(nc$dim[[which(nc_names == "time")]]$vals)
+      
+      # Make all indices for the data frame
+      indices <- expand.grid(nc$dim[[1]]$vals,
+                             nc$dim[[2]]$vals,
+                             nc$dim[[3]]$vals)
+      # Give the indices proper names
+      names(indices) <- c(nc$dim[[1]]$name,
+                          nc$dim[[2]]$name,
+                          nc$dim[[3]]$name)
+      
+      # Put everything into a data frame, same name as in the loop for the
+      # ECMWF to make it easier to copy
+      dat <- data.frame(cbind(indices, as.vector(data)))
+      # Put dat data frame into ald data frame
+      df <- rbind(df, dat)
+      # Remove objects and clear cache for less RAM usage
+      #rm(nc, lon, lat, time, data, indices, dat)
+      rm(nc, data, nc_names, indices, dat)
+      gc()
     }
-    #lon <- round(ncvar_get(nc, "longitude"), 1)
-    #lat <- round(ncvar_get(nc, "latitude"), 1)
-    #time <- ncvar_get(nc, "time")
-    #time <- ymd("1900-01-01") + hours(time)
-    # Get the actual data from the netcdf file
-    data <- ncvar_get(nc)
     
-    # Get names of the dimensions in order
-    nc_names <- c(nc$dim[[1]]$name, nc$dim[[2]]$name, nc$dim[[3]]$name)
-    # Round longitude and latitude and convert time
-    nc$dim[[which(nc_names == "longitude")]]$vals <- round(nc$dim[[which(nc_names == "longitude")]]$vals, 1)
-    nc$dim[[which(nc_names == "latitude")]]$vals <- round(nc$dim[[which(nc_names == "latitude")]]$vals, 1)
-    nc$dim[[which(nc_names == "time")]]$vals <- ymd("1900-01-01") + hours(nc$dim[[which(nc_names == "time")]]$vals)
-    # Rename to just lon and lat
-    nc$dim[[which(nc_names == "longitude")]]$name <- substr(nc$dim[[which(nc_names == "longitude")]]$name, 1, 3)
-    nc$dim[[which(nc_names == "latitude")]]$name <- substr(nc$dim[[which(nc_names == "latitude")]]$name, 1, 3)
+    # Sort data by time then lon then lat
+    df <- arrange(df, time, longitude, latitude)
+    # Rearrange the different columns
+    df <- df[, c("time", "longitude", "latitude", "as.vector.data.")]
+    colnames(df)[which(colnames(df)=="as.vector.data.")] <- "litota"
     
-    # Make all indices for the data frame
-    indices <- expand.grid(nc$dim[[1]]$vals,
-                           nc$dim[[2]]$vals,
-                           nc$dim[[3]]$vals)
-    # Give the indices proper names
-    names(indices) <- c(nc$dim[[1]]$name,
-                        nc$dim[[2]]$name,
-                        nc$dim[[3]]$name)
     
-    # Put everything into a data frame, same name as in the loop for the
-    # ECMWF to make it easier to copy
-    dat <- data.frame(cbind(indices, as.vector(data)))
-    # Put dat data frame into ald data frame
-    df <- rbind(df, dat)
-    # Remove objects and clear cache for less RAM usage
-    #rm(nc, lon, lat, time, data, indices, dat)
-    rm(nc, data, nc_names, indices, dat)
-    gc()
+    df <- inner_join(df, ald, by = c("time", "longitude", "latitude"))
+    #df <- calc_area_time(df)
+   
+    if (tri == triplet[1]) {
+      dftri <- df
+      dftri <- calc_area_time(dftri)
+    }
+    
+    if (tri != triplet[1]) {
+      dftri <- inner_join(df, dftri, by = c("time", "longitude", "latitude"))
+    }
+    
+    
+    #
+    dftri$litota[dftri$litota<10^-10] <- 0
+    # Insert correct area into litota conversion
+    dftri$litota_abs <- dftri$litota * dftri$area / 4
+    
+    
+    # Add binary lightning data with at least one lightning per grid cell and time
+    dftri <- dftri %>%
+      mutate(litota_abs_bin = case_when(litota_abs >= 1 ~ 1L,
+                                        litota_abs < 1 ~ 0L))
+    
+    colnames(dftri)[which(colnames(dftri)=="litota")] <- sprintf("litota_%02d", tri)
+    colnames(dftri)[which(colnames(dftri)=="litota_abs")] <- sprintf("litota_abs_%02d", tri)
+    colnames(dftri)[which(colnames(dftri)=="litota_abs_bin")] <- sprintf("litota_abs_bin_%02d", tri)
+    
+
+    rm(df)
+    
   }
-  
-  # Sort data by time then lon then lat
-  df <- arrange(df, time, lon, lat)
-  # Rearrange the different columns
-  df <- df[, c("time", "lon", "lat", "as.vector.data.")]
-  colnames(df)[4] <- "litota"
+
+
+  E_A <- subset(dftri, select = -c(aldis_abs.x, aldis_abs.y))
+  #colnames(E_A)[which(colnames(E_A)=="flash_abs.x")] <- "flash_abs"
   
   
-  
-  
+  rm(dftri)
+  E_A$aldis <- E_A$aldis_abs / E_A$area * 4
   
 
-  # Merge ALDIS and ECMWF data ----------------------------------------------
-  
-  # Inner join by time, longitude and latitude
-  E_A <- inner_join(df, ald, by = c("time", "lon", "lat"))
-  
-  
-  # For conversion of ALDIS data area of each grid-rectangle is needed.
-  if (file.exists(file.path(ptd, "df_area.rds"))) {
-    df_area <- readRDS(file.path(ptd, "df_area.rds"))
-  } else if (!file.exists(file.path(ptd, "df_area.rds"))) {
-    print("Area needs to be calculated first")
-    df_area <- calc_area_loop(data.frame(aldis = E_A$flash,
-                                         longitude = E_A$lon,
-                                         latitude = E_A$lat),
-                              ptd, savename = "df_area.rds")
-  }
-  
-  # Check if calc_area_loop and the data.frame's coordinates match up.
-  # Otherwise a new area_df.rds must be calculated.
-  if (!(all(df_area$longitude == E_A$lon) &
-        all(df_area$latitude == E_A$lat))) {
-    print("Area needs to be calculated first")
-    df_area <- calc_area_loop(data.frame(aldis = E_A$flash,
-                                         longitude = E_A$lon,
-                                         latitude = E_A$lat),
-                              ptd, savename = "df_area.rds")
-  }
-  
-  area_loop <- df_area$area_loop
-  
-  ################################
-  #print("Area needs to be calculated first")
-  # Find unique longitude and latitude so area only needs to be calculated once
-  # Areas are also different with different longitudes
-  #unilon <- unique(E_A$lon)
-  #unilat <- unique(E_A$lat)
-  #gr_area <- expand.grid(longitude = unilon, latitude = unilat)
-  #gr_area$area <- calc_area(gr_area)
-  
-  # Insert correct area into litota conversion
-  #area_long <- vector("numeric", length = length(E_A[,1]))
-  #for (o in unilon) {
-  #  for (a in unilat) {
-  #    pos <- which(E_A$lon == o & E_A$lat == a)
-  #    area_long[pos] <- gr_area$area[which(gr_area$lon == o & gr_area$lat == a)]
-  #  }
-  #  cat(o, " ")
-  #}
-  
-  #df_area <- data.frame(lon = E_A$lon, lat = E_A$lat, area = area_long)
-  
-  #saveRDS(df_area, file.path(ptd, "df_area.rds"))
-  ################################
-  
-
-  
-  # Insert correct area into litota conversion
-  E_A$litota <- E_A$litota * area_loop / 4
-  
-  
-  
   # Add binary lightning data with at least one lightning per grid cell and time
   E_A <- E_A %>%
-    mutate(litota_bin = case_when(litota >= 1 ~ 1L,
-                                  litota < 1 ~ 0L),
-           flash_bin = case_when(flash >= 1 ~ 1L,
-                                 flash < 1 ~ 0L))
+    mutate(aldis_abs_bin = case_when(aldis_abs >= 1 ~ 1L,
+                                     aldis_abs < 1 ~ 0L))
+  
+  conv <- 100
+  E_A[, c("aldis",
+          sprintf("litota_%02d", triplet[1]),
+          sprintf("litota_%02d", triplet[2]),
+          sprintf("litota_%02d", triplet[3]))] <-  E_A[, c("aldis",
+                                                           sprintf("litota_%02d", triplet[1]),
+                                                           sprintf("litota_%02d", triplet[2]),
+                                                           sprintf("litota_%02d", triplet[3]))]*conv
   
   #E_A$litota_bin <- as.integer(E_A$litota_bin)
   
@@ -234,10 +219,28 @@ for (leadtime in seq(6, 72, 6)) { #seq(6, 72, 6)
                               month >5 & month <= 8 ~ 3L,
                               month >8 & month <= 11 ~ 4L))
   
+  E_A <- E_A[ ,c("time", "longitude", "latitude",
+                 "aldis",
+                 "aldis_abs",
+                 "aldis_abs_bin",
+                 sprintf("litota_%02d", triplet[1]),
+                 sprintf("litota_abs_%02d", triplet[1]),
+                 sprintf("litota_abs_bin_%02d", triplet[1]),
+                 sprintf("litota_%02d", triplet[2]),
+                 sprintf("litota_abs_%02d", triplet[2]),
+                 sprintf("litota_abs_bin_%02d", triplet[2]),
+                 sprintf("litota_%02d", triplet[3]),
+                 sprintf("litota_abs_%02d", triplet[3]),
+                 sprintf("litota_abs_bin_%02d", triplet[3]),
+                 "year", "season", "month", "day", "hour", "area")
+              ]
+  
+  E_A <- arrange(E_A, time, longitude, latitude)
+  
   # Save as rds files for each leadtime
-  saveRDS(E_A, file.path(ptd, "MERGED", sprintf("E_A_2019_2022_%02d.rds", leadtime)))
+  saveRDS(E_A, file.path(ptd, "MERGED", sprintf("EC_ALD_%02dh_to_%02dh.rds", leadtime-6, leadtime)))
   # Remove objects and clear cache for less RAM usage
-  rm(df, E_A, df_area, area_loop)
+  rm(E_A)
   gc()
 }
 
