@@ -160,7 +160,7 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
     
     
     #
-    dftri$litota[dftri$litota<10^-10] <- 0
+    dftri$litota[dftri$litota<10^-8] <- 0
     # Insert correct area into litota conversion
     dftri$litota_abs <- dftri$litota * dftri$area / 4
     

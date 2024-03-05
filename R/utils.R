@@ -36,7 +36,7 @@ Sys.setenv("TZ" = "UTC")
 #' @param col_diff Hex color vector for the difference plots ECMWF-ALDIS plots
 #' @param title Title of the plot that gets added infront of the timeframe
 #' @param saveas A string with what filetype the plot should be saved as.
-#' Either "svg", "png" or "svgpng"
+#' Either "pdf", "png" or "pdfpng"
 #'
 #' @return Returns a list where the complete plot is saved
 #' @export
@@ -130,9 +130,9 @@ plot_map <- function(ptd, ptp, leadtime,
   all_leadtimes <- seq(leadtime, 72, 24)
   # Create one vector of deciles for all leadtime differences
   # between ECMWF and ALDIS
-  quants_diff <- quantile(c(x[sprintf("E_A_diff_%02d", all_leadtimes[1])][,1],
-                            x[sprintf("E_A_diff_%02d", all_leadtimes[2])][,1],
-                            x[sprintf("E_A_diff_%02d", all_leadtimes[3])][,1]),
+  quants_diff <- quantile(c(x[[sprintf("E_A_diff_%02d", all_leadtimes[1])]], #[,1]
+                            x[[sprintf("E_A_diff_%02d", all_leadtimes[2])]],
+                            x[[sprintf("E_A_diff_%02d", all_leadtimes[3])]]),
                           probs = seq(0, 1, 0.1), names = FALSE, type = 5)
   # Skip if the quantiles are the same
   if (sum(duplicated(quants))>1 | any(duplicated(quants_diff))) {
@@ -327,7 +327,7 @@ plot_map <- function(ptd, ptp, leadtime,
   # Loop over all leadtimes and make column where the quantiles lie between
   for (i in seq(1, length(all_leadtimes), 1)) {
     # i = 3
-    colu_name <- sprintf("E%02d", all_leadtimes[i])
+    colu_name <- sprintf("litota_%02d", all_leadtimes[i])
     
     #
     if (any( x[[colu_name]] > quants[length(quants)] )) {
@@ -963,48 +963,53 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
   # Read in the corresponding combined_leadtimes data.frame file
   fp <- file.path(ptd, "MERGED",
                   sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
-  df <- readRDS(fp)
-  #if (file.exists(fp)) {
-  #  df <- readRDS(fp)
-  #} else if (!file.exists(fp)) {
-  #  df <- combine_leadtimes(ptd, leadtime, output = TRUE)
-  #}
-  
-  x <- df
+  x <- readRDS(fp)
+
   # Make sequence out of year vector so all years are subselected
   year_seq <- seq(year[1], year[2], 1)
   
   # Rename leadtime columns of ECMWF to E1, E2 and E3 for
   # generalized aggregating code
   all_leadtimes <- seq(leadtime, 72, 24)
-  i_string <- paste0("litota_", sprintf("%02d", all_leadtimes))
-  # Rename columns
-  for (i in seq(1, length(i_string), 1)) {
-    colnames(x)[colnames(x) == i_string[i]] <- sprintf("E%d", i)
-  }
 
+  
+  
+  summariser <- function(x) {
+    collogi <- colnames(x)[-which(colnames(x)=="longitude" | colnames(x)=="latitude")]
+    # collogi[excl]
+    # collogi[predic]
+    # collogi[predic & !excl]
+    # collogi[!predic & !excl]
+    predic <- grepl("abs", collogi, fixed = TRUE) & !grepl("abs_bin", collogi, fixed = TRUE)
+    excl <- collogi %in% c("time", "year", "season", "month", "day", "hour")
+    
+    dat1 <- x %>%
+      group_by(longitude, latitude) %>%
+      summarise_if(.predicate =  predic & !excl, .funs = sum)
+    
+    dat2 <- x %>%
+      group_by(longitude, latitude) %>%
+      summarise_if(.predicate =  !predic & !excl, .funs = mean)
+    
+    dat <- inner_join(dat1, dat2, by = c("longitude", "latitude"))
+    dat <- dat[, c("longitude", "latitude", collogi[!excl])]
+    dat <- arrange(dat, longitude, latitude)
+    rm(dat1, dat2)
+    return(dat)
+  }
   
   # Aggregate over specified time period to grid area
   # Aggregate by season, by month, or just by year
   if (any(season<=4 & season>=1)) {
-    xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude + season,
-                    data = x[x$season %in% season & x$year %in% year_seq, ],
-                    FUN = mean)
-    
+    dat <- summariser(x[x$season %in% season & x$year %in% year_seq, ])
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title, season = season)
     
   } else if (any(month<=12 & month>=1)) {
-    xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude + month,
-                    data = x[x$month %in% month & x$year %in% year_seq, ],
-                    FUN = mean)
-    
+    dat <- summariser(x[x$month %in% month & x$year %in% year_seq, ])
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title, month = month)
     
   } else if (all(is.null(season), is.null(month))) {
-    xx <- aggregate(cbind(aldis, E1, E2, E3) ~ latitude + longitude,
-                    data = x[x$year %in% year_seq, ],
-                    FUN = mean)
-    
+    dat <- summariser(x[x$year %in% year_seq, ])
     tpm <- title_path_maker(ptd, ptp, leadtime, year, title)
     
   } else {
@@ -1013,20 +1018,15 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
          And months from 1 to 12.")
   }
   
+  
   # Calculated difference columns for plot_map for each leadtime
-  for (i in seq(1, length(all_leadtimes), 1)) {
-    xx[[sprintf("E_A_diff_%02d", all_leadtimes[i])]] <-
-      xx[[sprintf("E%d", i)]] - xx$aldis
-  }
-
-  i_string <- paste0("E", sprintf("%02d", all_leadtimes))
-  # Rename columns back
-  for (i in seq(1, length(i_string), 1)) {
-    colnames(xx)[colnames(xx) ==  sprintf("E%d", i)] <- i_string[i]
+  for (i in all_leadtimes) {
+    dat[[sprintf("E_A_diff_%02d", i)]] <-
+      dat[[sprintf("litota_%02d", i)]] - dat$aldis
   }
 
   # Save with Path To AGGregated data
-  saveRDS(xx, file = tpm$ptagg)
+  saveRDS(dat, file = tpm$ptagg)
   
   # Return output or not
   if (output) {
