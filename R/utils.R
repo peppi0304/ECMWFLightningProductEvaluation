@@ -123,11 +123,6 @@ plot_map <- function(ptd, ptp, leadtime,
                             x[[sprintf("E_A_diff_%02d", all_leadtimes[2])]],
                             x[[sprintf("E_A_diff_%02d", all_leadtimes[3])]]),
                           probs = seq(0, 1, 0.1), names = FALSE, type = 5)
-  # Skip if the quantiles are the same
-  if (sum(duplicated(quants))>1 | any(duplicated(quants_diff))) {
-    cat("Skipped", "Year:", year, "Season:", season, "Month:", month, "Leadtime:", leadtime)
-    return()
-  }
   
   #swatchplot(c("#FFFFFF",
   #             sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
@@ -251,23 +246,6 @@ plot_map <- function(ptd, ptp, leadtime,
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks, rnd) {
     return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
-  }
-  
-  
-  
-  # Create dummy quantiles inbetween the dummy breaks where the quantiles are
-  # set into
-  x <- x %>%
-    mutate(aldis_quant2 = case_when(aldis == quants[2] ~ 0,
-                                    aldis > quants[2] & aldis <= quants[3] ~ 1,
-                                    aldis > quants[3] & aldis <= quants[4] ~ 2,
-                                    aldis > quants[4] & aldis <= quants[5] ~ 3,
-                                    aldis > quants[5] & aldis <= quants[6] ~ 4,
-                                    aldis > quants[6] & aldis <= quants[7] ~ 5,
-                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
-  
-  if (sum(x$aldis_quant-x$aldis_quant2)!=0) {
-    stop("Aldis quants are different")
   }
   
   # Title of the legend
@@ -413,24 +391,7 @@ plot_map <- function(ptd, ptp, leadtime,
     if (any( x[[colu_name]] < quants[1] )) {
       warning("ECMWF data is under the 0%-quantile of the ALDIS data and will be plotted as NA value")}
     
-    #if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
-    #s  warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
-    # Create extra column for the "quantile number"
-    x[[sprintf("ecmwf_quant2_%02d", all_leadtimes[i])]] <-
-      case_when(x[[colu_name]] == quants[2] ~ 0,
-                x[[colu_name]] > quants[2] & x[[colu_name]] <= quants[3] ~ 1,
-                x[[colu_name]] > quants[3] & x[[colu_name]] <= quants[4] ~ 2,
-                x[[colu_name]] > quants[4] & x[[colu_name]] <= quants[5] ~ 3,
-                x[[colu_name]] > quants[5] & x[[colu_name]] <= quants[6] ~ 4,
-                x[[colu_name]] > quants[6] & x[[colu_name]] <= quants[7] ~ 5,
-                x[[colu_name]] > quants[7] & x[[colu_name]] <= quants[8] ~ 6)
-
-    #uniq_quants <- sort(unique(quants))
-    
-    #uniq_lab <- match(uniq_quants, quants)-2
-    #uniq_breaks <- c( uniq_lab-0.5, uniq_lab[length(uniq_lab)]+0.5 )
-
     x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <- as.numeric(as.character(
       cut(x[[colu_name]],
           uniq_quants, labels = labels[uniq_lab_ind], #-1
@@ -439,42 +400,13 @@ plot_map <- function(ptd, ptp, leadtime,
     x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]][x[[colu_name]]==quants[1]] <- labels[1]
     
     
-    if (sum(x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]]-x[[sprintf("ecmwf_quant2_%02d", all_leadtimes[i])]])!=0) {
-      stop("ECMWF quants are different")
-    }
-    
-    
-    
-    
-    
-    
-   
-    
     x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <- as.numeric(as.character(
       cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
           uniq_quants_diff, labels = labels_diff[uniq_lab_diff], #-1
           include.lowest = TRUE, right = TRUE)
     ))
-    #x$aldis_quant[x$aldis==quants[1]] <- labels[1]
     
     
-    labels_diff <- seq(0, 9, 1)
-    
-    x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]] <-
-      as.numeric(as.character(
-        cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
-            quants_diff, labels = labels_diff,
-            include.lowest = TRUE, right = TRUE) ))
-    
-    
-    
-    if (sum(x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]]-x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]])!=0) {
-      stop("ecmwf_aldis_diff_quant are different")
-    }
-    
-    
-    
-
     set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
                                  x[[colu_name]],
                                  set_sum_unit, rnd_sum, text_size,
