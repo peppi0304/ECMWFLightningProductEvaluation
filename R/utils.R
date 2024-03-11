@@ -67,15 +67,8 @@ plot_map <- function(ptd, ptp, leadtime,
                      season = NULL,
                      month = NULL,
                      year = c(2019,2022),
-                     col = c("#FFFFFF",
-                             sequential_hcl(5, palette = "Purples 2",
-                                            power = 0.6, rev = TRUE)[2:5],
-                             sequential_hcl(3, palette = "Greens 2",
-                                            power = 1, rev = TRUE)[2:3]), 
-                     col_diff = divergingx_hcl(17, palette = "PiYG",
-                                               rev = FALSE),
                      title = "Lightning",
-                     saveas = "pdf",
+                     saveas = "pdfpng",
                      output = FALSE) { 
   
   # Check if only one of the two season or month
@@ -86,10 +79,6 @@ plot_map <- function(ptd, ptp, leadtime,
   # Check if valid leadtime was selected
   if (!any(leadtime == c(6, 12, 18, 24))) {
     stop("Leadtime can only be 6, 12, 18 or 24.")
-  }
-  # Color vector for difference plots need to be an uneven number
-  if (length(col_diff) %% 2 == 0) {
-    stop("col_diff can only be of odd length")
   }
   # Check if the year range over which should be plotted over
   # is only one year or start to end period
@@ -140,57 +129,146 @@ plot_map <- function(ptd, ptp, leadtime,
     return()
   }
   
-  ##length(col)==length(quants)-1
+  #swatchplot(c("#FFFFFF",
+  #             sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
+  #             sequential_hcl(3, palette = "Greens 2", power = 1, rev = TRUE)[2:3]),
+  #           c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
+  #             sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE)),
+  #           c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
+  #             sequential_hcl(2, palette = "Greens 2",  h = 140, l = c(35, 90), power = 1, rev = TRUE))
+  #           )
   
-  #uniq_quants <- sort(unique(quants))
+  #swatchplot(divergingx_hcl(17, palette = "PiYG", rev = FALSE),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.5),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.8),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 1),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(10, 100), power = 1),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 1.5),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 90), power = 1),
+  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 90), power = 1.5),
+  #           diverging_hcl(17, palette = "Red-Green", c = c(10), l = c(30, 100), power = 0.8))
   
-  #uniq_lab <- match(uniq_quants, quants)-2
-  ##uniq_breaks <- c( uniq_lab-0.5, uniq_lab[length(uniq_lab)]+0.5 )
+  col <- c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
+           sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE))
+  col_diff <- diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.8)
   
-  #breaks <- seq(-0.5, length(col)-0.5, 1)
-  #labels <- breaks[-length(breaks)] + 0.5
+  #swatchplot(col_diff,
+  #           diverging_hcl(17, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)) # c = c(),
   
-  #x$aldis_quant <- as.numeric(as.character(
-  #  cut(x$aldis,
-  #      uniq_quants, labels = uniq_lab[-1], #-1
-  #      include.lowest = TRUE, right = TRUE)
-  #))
-  #x$aldis_quant[x$aldis==quants[1]] <- labels[1]
+  #col <- c(sequential_hcl(5, palette = "Greens 3", l = c(30, 100), power = 0.6, rev = TRUE),
+  #         sequential_hcl(n = 2, palette = "Purples 2", c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE))
+  #col_diff <- diverging_hcl(17, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)
   
-  # Make the color vector, so that the decile around 0 is white and the rest 
-  # of the input col_diff are centered around that
-  # Find the middle index of the col_diff vector
+  #swatchplot(col, col_diff)
+  
   half_length <- (length(col_diff)-1)/2
-  col_mid <- half_length+1
-  # Replace that color in the middle with white
-  col_diff[col_mid] <- "#FFFFFF"
-  # Find the biggest decile smaller than 0, so the start of the white quantile
-  mid <- max(which(quants_diff<0))
-  # Replace the col_diff vector with a col_diff vector that is centered around 
-  # the white, where the difference is of the data is around 0
-  col_diff <- col_diff[seq( col_mid-mid+1, col_mid+half_length, 1)]
+  
+  
+  quants_diff_neg <- rev(quants_diff[quants_diff<0])
+  quants_diff_pos <- quants_diff[quants_diff>=0]
+  
+  col_diff_neg <- rev(col_diff[1:half_length])
+  col_diff_pos <- col_diff[(half_length+2):length(col_diff)]
+  col_neg_pos <- col_diff_neg[1]
+  
+  new_col <- c()
+  for (i in seq(2, length(quants), 1)) {
+    if (quants[i-1]==0 & quants[i]==0) {
+      new_col[i-1] <- "#FFFFFF"
+    } else if (quants[i-1]==quants[i]) {
+      if (i>=7) {
+        new_col[i-1] <- col[i-1]
+      } else {
+        new_col[i-1] <- new_col[i-2]
+      }
+    } else {
+      new_col[i-1] <- col[i-1]
+    }
+  }
+  
+  col <- new_col
+  
+  new_col_diff_neg <- c()
+  for (i in seq(2, length(quants_diff_neg), 1)) {
+    if (i==2 & (quants_diff_neg[i-1]==quants_diff_neg[i])) {
+      new_col_diff_neg[i-1] <- col_diff_neg[i]
+    } else if (quants_diff_neg[i-1]==quants_diff_neg[i]) {
+      new_col_diff_neg[i-1] <- new_col_diff_neg[i-2]
+    } else {
+      new_col_diff_neg[i-1] <- col_diff_neg[i]
+    }
+  }
+  
+  quants_diff_neg <- rev(quants_diff_neg)
+  col_diff_neg <- rev(new_col_diff_neg)
+  
+  #i = 3
+  new_col_diff_pos <- c()
+  c0 <- 0
+  for (i in seq(2, length(quants_diff_pos), 1)) {
+    if (quants_diff_pos[i-1]==0 & quants_diff_pos[i]==0) {
+      new_col_diff_pos[i-1] <- "#FFFFFF"
+      c0 <- c0 + 1
+    } else if (quants_diff_pos[i-1]==quants_diff_pos[i]) {
+      new_col_diff_pos[i-1] <- new_col_diff_pos[i-2]
+    } else {
+      new_col_diff_pos[i-1] <- col_diff_pos[i-1-c0]
+    }
+  }
+  
+  col_diff_pos <- new_col_diff_pos
+  
+  #quants_diff
+  
+  col_diff <- c(col_diff_neg, col_neg_pos, col_diff_pos)
+  
+  uniq_quants <- unique(quants)
+  uniq_lab_ind <- (match(uniq_quants, quants)-1)[-1]
+  
+  uniq_quants_diff <- unique(quants_diff)
+  uniq_lab_diff <- match(uniq_quants_diff, quants_diff)-1
   
   
   # Create dummy breaks for the plots where the quantiles and deciles are put
   # into. This has to because there can not be a break exactly around 0.
-  breaks <- seq(-0.5, 6.5, 1)
-  breaks_diff <- seq(-0.5, 9.5, 1)
+  breaks <- seq(-0.5, length(quants)-1.5, 1)
+  labels <- breaks[-length(breaks)] + 0.5
+  
+  breaks_diff <- seq(-0.5, length(quants_diff)-1.5, 1)
+  labels_diff <- breaks_diff[-length(breaks_diff)] + 0.5
+  
+  
+  x$aldis_quant <- as.numeric(as.character(
+    cut(x$aldis,
+        uniq_quants, labels = labels[uniq_lab_ind], #-1
+        include.lowest = TRUE, right = TRUE)
+  ))
+  x$aldis_quant[x$aldis==quants[1]] <- labels[1]
+  
+  
+  
   
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks, rnd) {
     return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
   }
   
+  
+  
   # Create dummy quantiles inbetween the dummy breaks where the quantiles are
   # set into
   x <- x %>%
-    mutate(aldis_quant = case_when(aldis == quants[2] ~ 0,
-                                   aldis > quants[2] & aldis <= quants[3] ~ 1,
-                                   aldis > quants[3] & aldis <= quants[4] ~ 2,
-                                   aldis > quants[4] & aldis <= quants[5] ~ 3,
-                                   aldis > quants[5] & aldis <= quants[6] ~ 4,
-                                   aldis > quants[6] & aldis <= quants[7] ~ 5,
-                                   aldis > quants[7] & aldis <= quants[8] ~ 6))
+    mutate(aldis_quant2 = case_when(aldis == quants[2] ~ 0,
+                                    aldis > quants[2] & aldis <= quants[3] ~ 1,
+                                    aldis > quants[3] & aldis <= quants[4] ~ 2,
+                                    aldis > quants[4] & aldis <= quants[5] ~ 3,
+                                    aldis > quants[5] & aldis <= quants[6] ~ 4,
+                                    aldis > quants[6] & aldis <= quants[7] ~ 5,
+                                    aldis > quants[7] & aldis <= quants[8] ~ 6))
+  
+  if (sum(x$aldis_quant-x$aldis_quant2)!=0) {
+    stop("Aldis quants are different")
+  }
   
   # Title of the legend
   legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
@@ -322,11 +400,11 @@ plot_map <- function(ptd, ptp, leadtime,
   # Create an empty list to save all 3 pairs of ECWMF and ECMWF-ALDIS plots
   E_all <- list()
   
-  labels_diff <- seq(0, 9, 1)
+  #labels_diff <- seq(0, 9, 1)
   
   # Loop over all leadtimes and make column where the quantiles lie between
   for (i in seq(1, length(all_leadtimes), 1)) {
-    # i = 3
+    # i = 1
     colu_name <- sprintf("litota_%02d", all_leadtimes[i])
     
     #
@@ -335,11 +413,11 @@ plot_map <- function(ptd, ptp, leadtime,
     if (any( x[[colu_name]] < quants[1] )) {
       warning("ECMWF data is under the 0%-quantile of the ALDIS data and will be plotted as NA value")}
     
-    if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
-      warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
+    #if (any( x[[sprintf("E_A_diff_%02d" , all_leadtimes[i])]] > quants_diff[length(quants_diff)] )) {
+    #s  warning("ECMWF difference data is over the '150%'-quantile of the ALDIS data and will be plotted as NA value")}
     
     # Create extra column for the "quantile number"
-    x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <-
+    x[[sprintf("ecmwf_quant2_%02d", all_leadtimes[i])]] <-
       case_when(x[[colu_name]] == quants[2] ~ 0,
                 x[[colu_name]] > quants[2] & x[[colu_name]] <= quants[3] ~ 1,
                 x[[colu_name]] > quants[3] & x[[colu_name]] <= quants[4] ~ 2,
@@ -348,11 +426,53 @@ plot_map <- function(ptd, ptp, leadtime,
                 x[[colu_name]] > quants[6] & x[[colu_name]] <= quants[7] ~ 5,
                 x[[colu_name]] > quants[7] & x[[colu_name]] <= quants[8] ~ 6)
 
-    x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <-
+    #uniq_quants <- sort(unique(quants))
+    
+    #uniq_lab <- match(uniq_quants, quants)-2
+    #uniq_breaks <- c( uniq_lab-0.5, uniq_lab[length(uniq_lab)]+0.5 )
+
+    x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]] <- as.numeric(as.character(
+      cut(x[[colu_name]],
+          uniq_quants, labels = labels[uniq_lab_ind], #-1
+          include.lowest = TRUE, right = TRUE)
+    ))
+    x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]][x[[colu_name]]==quants[1]] <- labels[1]
+    
+    
+    if (sum(x[[sprintf("ecmwf_quant_%02d", all_leadtimes[i])]]-x[[sprintf("ecmwf_quant2_%02d", all_leadtimes[i])]])!=0) {
+      stop("ECMWF quants are different")
+    }
+    
+    
+    
+    
+    
+    
+   
+    
+    x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <- as.numeric(as.character(
+      cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
+          uniq_quants_diff, labels = labels_diff[uniq_lab_diff], #-1
+          include.lowest = TRUE, right = TRUE)
+    ))
+    #x$aldis_quant[x$aldis==quants[1]] <- labels[1]
+    
+    
+    labels_diff <- seq(0, 9, 1)
+    
+    x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]] <-
       as.numeric(as.character(
         cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
             quants_diff, labels = labels_diff,
             include.lowest = TRUE, right = TRUE) ))
+    
+    
+    
+    if (sum(x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]]-x[[sprintf("ecmwf_aldis_diff_quant2_%02d", all_leadtimes[i])]])!=0) {
+      stop("ecmwf_aldis_diff_quant are different")
+    }
+    
+    
     
 
     set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
