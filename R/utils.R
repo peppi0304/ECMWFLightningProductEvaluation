@@ -67,7 +67,6 @@ plot_map <- function(ptd, ptp, leadtime,
                      season = NULL,
                      month = NULL,
                      year = c(2019,2022),
-                     title = "Lightning",
                      saveas = "pdfpng",
                      output = FALSE) { 
   
@@ -94,6 +93,7 @@ plot_map <- function(ptd, ptp, leadtime,
   sf_use_s2(FALSE)
   #st_crs(eu) <- 4326
   
+  title <- "Lightning"
   # Get corresponding title and paths for reading the the aggregated data,
   # making a title and saving the plot
   tpm <- title_path_maker(ptd, ptp, leadtime, year, title, season, month)
@@ -109,11 +109,15 @@ plot_map <- function(ptd, ptp, leadtime,
 
   # Make quantiles of ALDIS data
   quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
+  quants2 <- quantile(x$aldis[x$aldis>0], probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
   # Add two more "quantiles for when ECMWF data is outside of those quantiles
   # A above and below "125%-quantile"
   quants <- c(0, 0, quants,
               quants[4] + (quants[4]-quants[3]),
               quants[4] + 2*(quants[4]-quants[3]))
+  quants2 <- c(0, 0, quants2,
+              quants2[4] + (quants2[4]-quants2[3]),
+              quants2[4] + 2*(quants2[4]-quants2[3]))
   
   # All leadtimes for each day
   all_leadtimes <- seq(leadtime, 72, 24)
@@ -143,28 +147,52 @@ plot_map <- function(ptd, ptp, leadtime,
   #           diverging_hcl(17, palette = "Red-Green", l = c(30, 90), power = 1.5),
   #           diverging_hcl(17, palette = "Red-Green", c = c(10), l = c(30, 100), power = 0.8))
   
-  col <- c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
-           sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE))
-  col_diff <- diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.8)
+  #col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 82), l = c(25, 100), power = c(0.9, 1.1))
+  #col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 82), l = c(30, 100), power = c(0.9, 1.1))
+  col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
+  #col <- diverging_hcl(n = 9, h = c(245, 98), c = c(81, 120), l = c(31, 100), power = c(1.3, 1.3))
+  col <- col[c(5:1, 7, 9)]
   
-  #swatchplot(col_diff,
-  #           diverging_hcl(17, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)) # c = c(),
+  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.8, 1.5))
+  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 95), power = c(0.8, 1.5))
+  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 100), power = c(0.8, 1.5))
+  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.7, 1.3))
+  col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(100, 120), l = c(30, 90), power = c(0.7, 1.3))
+  #diverging_hcl(19, palette = "Red-Green", l = c(30, 100), power = 0.8)
+  
+  
+  half_length <- (length(col_diff)-1)/2
+  mid <- half_length + 1
+  
+  #col <- c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
+  #         #sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE)
+  #         col_diff[c(half_length + ceiling(half_length/2), half_length*2+1)])
+  
+  #swatchplot(col, col_diff,
+  #           diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.8, 1.5)),
+  #           divergingx_hcl(17, palette = "PiYG", rev = FALSE))
+  
+  #swatchplot(col, col_diff,
+  #           diverging_hcl(19, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)) # c = c(),
   
   #col <- c(sequential_hcl(5, palette = "Greens 3", l = c(30, 100), power = 0.6, rev = TRUE),
   #         sequential_hcl(n = 2, palette = "Purples 2", c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE))
-  #col_diff <- diverging_hcl(17, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)
+  col_diff2 <- diverging_hcl(19, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)
   
-  #swatchplot(col, col_diff)
+  #swatchplot(col, col_diff, col_diff2)
   
-  half_length <- (length(col_diff)-1)/2
+  
   
   
   quants_diff_neg <- rev(quants_diff[quants_diff<0])
   quants_diff_pos <- quants_diff[quants_diff>=0]
   
-  col_diff_neg <- rev(col_diff[1:half_length])
-  col_diff_pos <- col_diff[(half_length+2):length(col_diff)]
-  col_neg_pos <- col_diff_neg[1]
+  col_diff_neg <- rev(col_diff[1:(mid-1)])
+  col_neg_pos <- col_diff[mid] #"grey85" # "#C6C6C6"# "#A3A3A3"  #col_diff[mid]
+  col_diff_pos <- col_diff[(mid+1):length(col_diff)]
+  
+  
+  #swatchplot(col_diff, col_diff_neg, col_neg_pos, col_diff_pos)
   
   new_col <- c()
   for (i in seq(2, length(quants), 1)) {
@@ -213,9 +241,13 @@ plot_map <- function(ptd, ptp, leadtime,
   
   col_diff_pos <- new_col_diff_pos
   
+  #col_diff_pos
   #quants_diff
+  #c(col_diff_neg, col_neg_pos, col_diff_pos)
+  #col_diff
   
   col_diff <- c(col_diff_neg, col_neg_pos, col_diff_pos)
+  #col_diff[3] <- "orange"
   
   uniq_quants <- unique(quants)
   uniq_lab_ind <- (match(uniq_quants, quants)-1)[-1]
@@ -240,13 +272,14 @@ plot_map <- function(ptd, ptp, leadtime,
   ))
   x$aldis_quant[x$aldis==quants[1]] <- labels[1]
   
-  
+ 
   
   
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks, rnd) {
     return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
   }
+  
   
   # Title of the legend
   legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
@@ -402,10 +435,14 @@ plot_map <- function(ptd, ptp, leadtime,
     
     x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]] <- as.numeric(as.character(
       cut(x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]],
-          uniq_quants_diff, labels = labels_diff[uniq_lab_diff], #-1
+            uniq_quants_diff, labels = labels_diff[uniq_lab_diff], #-1
           include.lowest = TRUE, right = TRUE)
     ))
     
+    #sum(x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]]==2)
+    #sum(x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]]==3)
+    
+    x[[sprintf("ecmwf_aldis_diff_quant_%02d", all_leadtimes[i])]][x[[sprintf("E_A_diff_%02d", all_leadtimes[i])]]==quants_diff_pos[1]] <- labels_diff[min(which(quants_diff>=0))]
     
     set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
                                  x[[colu_name]],
