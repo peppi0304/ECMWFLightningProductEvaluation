@@ -1,5 +1,6 @@
 rm(list = ls())
 
+library("conflicted")
 library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
 library("sf") # st_area
@@ -109,15 +110,18 @@ plot_map <- function(ptd, ptp, leadtime,
 
   # Make quantiles of ALDIS data
   quants <- quantile(x$aldis, probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
-  quants2 <- quantile(x$aldis[x$aldis>0], probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
+  #quants2 <- quantile(x$aldis[x$aldis>0], probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5)
   # Add two more "quantiles for when ECMWF data is outside of those quantiles
   # A above and below "125%-quantile"
+  #quants <- c(0, 0, quants,
+  #            quants[4] + (quants[4]-quants[3]),
+  #            quants[4] + 2*(quants[4]-quants[3]))
   quants <- c(0, 0, quants,
-              quants[4] + (quants[4]-quants[3]),
-              quants[4] + 2*(quants[4]-quants[3]))
-  quants2 <- c(0, 0, quants2,
-              quants2[4] + (quants2[4]-quants2[3]),
-              quants2[4] + 2*(quants2[4]-quants2[3]))
+              quants[4] + (quants[4]-quants[3]))
+  
+  #quants2 <- c(0, 0, quants2,
+  #            quants2[4] + (quants2[4]-quants2[3]),
+  #            quants2[4] + 2*(quants2[4]-quants2[3]))
   
   # All leadtimes for each day
   all_leadtimes <- seq(leadtime, 72, 24)
@@ -128,60 +132,15 @@ plot_map <- function(ptd, ptp, leadtime,
                             x[[sprintf("E_A_diff_%02d", all_leadtimes[3])]]),
                           probs = seq(0, 1, 0.1), names = FALSE, type = 5)
   
-  #swatchplot(c("#FFFFFF",
-  #             sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5],
-  #             sequential_hcl(3, palette = "Greens 2", power = 1, rev = TRUE)[2:3]),
-  #           c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
-  #             sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE)),
-  #           c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
-  #             sequential_hcl(2, palette = "Greens 2",  h = 140, l = c(35, 90), power = 1, rev = TRUE))
-  #           )
-  
-  #swatchplot(divergingx_hcl(17, palette = "PiYG", rev = FALSE),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.5),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 0.8),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 1),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(10, 100), power = 1),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 100), power = 1.5),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 90), power = 1),
-  #           diverging_hcl(17, palette = "Red-Green", l = c(30, 90), power = 1.5),
-  #           diverging_hcl(17, palette = "Red-Green", c = c(10), l = c(30, 100), power = 0.8))
-  
-  #col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 82), l = c(25, 100), power = c(0.9, 1.1))
-  #col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 82), l = c(30, 100), power = c(0.9, 1.1))
   col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
-  #col <- diverging_hcl(n = 9, h = c(245, 98), c = c(81, 120), l = c(31, 100), power = c(1.3, 1.3))
-  col <- col[c(5:1, 7, 9)]
-  
-  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.8, 1.5))
-  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 95), power = c(0.8, 1.5))
-  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 100), power = c(0.8, 1.5))
-  #col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.7, 1.3))
+  col <- col[c(5:1, 7, 9)] # technically here would only need col[c(5:1, 7)] when quants is 7 long
   col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(100, 120), l = c(30, 90), power = c(0.7, 1.3))
-  #diverging_hcl(19, palette = "Red-Green", l = c(30, 100), power = 0.8)
-  
-  
+
   half_length <- (length(col_diff)-1)/2
   mid <- half_length + 1
   
-  #col <- c(sequential_hcl(5, palette = "Purples 2", l = c(30, 100), power = 0.6, rev = TRUE),
-  #         #sequential_hcl(n = 2, h = c(140, 140), c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE)
-  #         col_diff[c(half_length + ceiling(half_length/2), half_length*2+1)])
-  
-  #swatchplot(col, col_diff,
-  #           diverging_hcl(n = 19, h = c(340, 128), c = c(60, 80), l = c(30, 90), power = c(0.8, 1.5)),
-  #           divergingx_hcl(17, palette = "PiYG", rev = FALSE))
-  
-  #swatchplot(col, col_diff,
-  #           diverging_hcl(19, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)) # c = c(),
-  
-  #col <- c(sequential_hcl(5, palette = "Greens 3", l = c(30, 100), power = 0.6, rev = TRUE),
-  #         sequential_hcl(n = 2, palette = "Purples 2", c = c(120, 80, 50), l = c(30, 80), power = c(1, 1), rev = TRUE))
-  col_diff2 <- diverging_hcl(19, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)
-  
+  #col_diff2 <- diverging_hcl(19, palette = "Cyan-Magenta", c = 110, l = c(40, 100), power = 1.3, rev = TRUE)
   #swatchplot(col, col_diff, col_diff2)
-  
-  
   
   
   quants_diff_neg <- rev(quants_diff[quants_diff<0])
@@ -296,7 +255,7 @@ plot_map <- function(ptd, ptp, leadtime,
   color_na_value <- "orange"
   color_grid_breaks <- "gray30"
   color_grid_breaks_diff <- "gray70"
-  height_legend <- 15
+  height_legend <- 15/(length(quants)-1)*7 # original used to be just 15 but then changed quants to just length 7 instead of 8
   width_border <- .5
   plot_margin_top <- 2
   plot_margin_right <- 4.5
@@ -510,7 +469,9 @@ plot_map <- function(ptd, ptp, leadtime,
         xmin = 5.9, xmax = 6.1))}} +
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
-                               keyheight = unit(height_legend/10*7, "mm"))) +
+                               keyheight = unit(height_legend/
+                                                  (length(quants_diff)-1)*
+                                                  (length(quants)-1), "mm"))) +
       theme(panel.grid.major = element_line(color = color_grid_breaks_diff),
             panel.border = element_rect(colour = color_grid_breaks_diff,
                                         fill = NA, linewidth = 0.5))
