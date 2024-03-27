@@ -14,6 +14,8 @@ library("autoimage")
 library("scales") # for scientific labels and hue_pal
 library("formatdown")
 library("gtable") # add empty gtable to plot_map
+library("prettyR") # for decimal.align for the labels
+#library("evoper") # for Magnitude library("ivmte")
 Sys.setenv("TZ" = "UTC")
 
 
@@ -74,7 +76,7 @@ plot_map <- function(ptd, ptp, leadtime,
   # Check if only one of the two season or month
   # is selected for aggregating the data
   if (all(!is.null(season), !is.null(month))) {
-    stop("Only select 'season' Or 'month' Or none of the them to aggregate by.")
+    stop("Only select 'season' Or 'month' Or none of them to aggregate by.")
   }
   # Check if valid leadtime was selected
   if (!any(leadtime == c(6, 12, 18, 24))) {
@@ -135,7 +137,10 @@ plot_map <- function(ptd, ptp, leadtime,
   col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
   col <- col[c(5:1, 7, 9)] # technically here would only need col[c(5:1, 7)] when quants is 7 long
   col_diff <- diverging_hcl(n = 19, h = c(340, 128), c = c(100, 120), l = c(30, 90), power = c(0.7, 1.3))
-
+  
+  #col_diff <- diverging_hcl(n = 19, h = c(359, 228), c = c(50, 68), l = c(30, 90), power = c(0.7, 1.3))
+  #col_diff <- diverging_hcl(n = 19, h = c(359, 228), c = c(50, 100), l = c(30, 90), power = c(0.7, 1.3))
+  
   half_length <- (length(col_diff)-1)/2
   mid <- half_length + 1
   
@@ -232,20 +237,75 @@ plot_map <- function(ptd, ptp, leadtime,
   x$aldis_quant[x$aldis==quants[1]] <- labels[1]
   
  
+  #magn <- Magnitude(quants)
   
+  #quants_char <- decimal.align(signif(quants, digits = 3))
+  #quants_diff_char <- decimal.align(signif(quants_diff, digits = 3))
   
   # Function for creating scale labels in the plots
-  lab <- function(x, quants, breaks, rnd) {
-    return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
-  }
+  lab <- function(x, quants, breaks) {
+    #return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
+    #return(signif(quants[match(x, breaks)], digits=3))
+    #return(format(as.character(signif(quants[match(x, breaks)], digits=3))))
+    
+    #return(decimal.align(
+    #  signif(quants[match(x, breaks)], digits=3),
+    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
+    #  ndec = 3)
+    #  )
+    
+    #n <- c()
+    #for (i in seq(1, length(quants))) {
+    #  if (Magnitude(quants[i])>0) {
+    #    n[i] <- round(quants[i], 2-Magnitude(quants[i]))
+    #  } else {
+    #    n[i] <- format(round(quants[i], 2), nsmall = 2)
+    #  }
+    #}
+    
+    return(decimal.align(
+      format(round(quants[match(x, breaks)], 2), nsmall = 2),
+      nint = 3, #Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
+      ndec = 2 ))
+    #return(n[match(x, breaks)])
+    
+    #return(decimal.align(
+    #  n[match(x, breaks)],
+    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0}#,
+    #  #ndec = 2
+    #  )
+    #)
+    
+    #return(decimal.align(
+    #  round(quants[match(x, breaks)], 2),
+    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
+    #  ndec = 2)
+    #)
+    
+    #return(decimal.align(signif(quants[match(x, breaks)], digits=3)))
+    #return(decimal.align(round(signif(quants[match(x, breaks)], digits=3), 2), nint = 3, ndec = 2))
+    #return(quants_char[match(x, breaks)])
+    }
   
+  
+  
+  
+  #signif(c(0, -0.4256, 12.579852), digits=3)
+  #format(as.character(signif(c(0, -0.4256, 12.579852), digits=3)))
+  #formatC(as.numeric(as.character(signif(c(0, -0.4256, 12.579852), digits=3))), digits = 2, format = "f")
+  
+  #decimal.align(signif(c(5.34, 0, -0.4256, -12.579852), digits=3), nint = 3, ndec = 3)
+  
+  #formatC(signif(c(0, -0.4256, 12.579852), digits=3), digits=3,format="fg", flag="#")
+  
+  #decimal.align(round(signif(c(5.34, 0, -0.4249, -12.549852), digits=3),2), nint = 3, ndec = 3)
+  #decimal.align(signif(round(c(5.34, 0, -0.4249, -12.549852),2), digits=3), nint = 3, ndec = 3)
   
   # Title of the legend
   legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
   
   # Several settings for the plots
   #sep <- 0 # Thickness of gridline #0.03 #.03
-  rnd_legend <- 2
   rnd_sum <- 0
   text_size <- 17 #15 17
   color_bg <- "#FFFFFF" #"transparent" # #  "#FFFFFF" # "gray50"
@@ -273,7 +333,6 @@ plot_map <- function(ptd, ptp, leadtime,
   scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
   scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
   scale_limits_y <- c(min(x$latitude) - .05 - 10^-12, max(x$latitude) + .05 + 10^-12) # - 10^-12
-  
   
   eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
                       ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
@@ -329,6 +388,8 @@ plot_map <- function(ptd, ptp, leadtime,
                     panel.grid.major = element_line(color = color_grid_breaks),
                     panel.border = element_rect(colour = color_grid_breaks,
                                                 fill = NA, linewidth = 0.5),
+                    #panel.border = element_rect(fill = "transparent",
+                    #                            colour = NA_character_),
                     
                     panel.grid.minor = element_blank(), # get rid of minor grid
                     axis.text = element_text(color = "black"),
@@ -347,7 +408,7 @@ plot_map <- function(ptd, ptp, leadtime,
                                   limits = c(breaks[1], breaks[length(breaks)]),
                                   show.limits = TRUE, guide = "colorsteps",
                                   # labels function gets called two times because of show.limits = TRUE
-                                  labels = ~ lab(.x, quants, breaks, rnd_legend),
+                                  labels = ~ lab(.x, quants, breaks),
                                   na.value = color_na_value),
                        geom_sf(data = eu, fill = NA, color = color_border,
                                linewidth = width_border))
@@ -456,7 +517,7 @@ plot_map <- function(ptd, ptp, leadtime,
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
                    limits = c(breaks_diff[1], breaks_diff[length(breaks_diff)]),
                    show.limits = TRUE, guide = "colorsteps",
-                   labels = ~ lab(.x, quants_diff, breaks_diff, rnd_legend),
+                   labels = ~ lab(.x, quants_diff, breaks_diff),
                    na.value = color_na_value) +
       geom_sf(data = eu, fill = NA, color = color_border_diff,
               linewidth = width_border) +
@@ -487,7 +548,12 @@ plot_map <- function(ptd, ptp, leadtime,
     
   }
   
+  empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+  
   leg <- as_ggplot(cbind(E_leg, E_leg_diff))
+  leg <- ggarrange(empty_plot, leg,
+                   nrow = 1, ncol = 2,
+                   widths = c(0.15, 1))
   
   
   pdf_plot <- plot_pdf(ptd, leadtime, year, season, month, text_size,
@@ -495,7 +561,7 @@ plot_map <- function(ptd, ptp, leadtime,
   leg_pdf_plot <- get_legend(pdf_plot)
   #pdf_plot <- rectGrob(gp = gpar(col = NA))
   
-  empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+ 
   plot_heights <- c(0.042, 1, 1, 1, 1)
   plot_width <- 3.7 #4.9 3.4
   label_x_indent <- c(rep(c(0,0,-0.07),5)) #0.11 0.035 0.022
