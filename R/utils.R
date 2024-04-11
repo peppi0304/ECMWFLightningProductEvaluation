@@ -205,13 +205,8 @@ plot_map <- function(ptd, ptp, leadtime,
   
   col_diff_pos <- new_col_diff_pos
   
-  #col_diff_pos
-  #quants_diff
-  #c(col_diff_neg, col_neg_pos, col_diff_pos)
-  #col_diff
   
   col_diff <- c(col_diff_neg, col_neg_pos, col_diff_pos)
-  #col_diff[3] <- "orange"
   
   uniq_quants <- unique(quants)
   uniq_lab_ind <- (match(uniq_quants, quants)-1)[-1]
@@ -236,70 +231,14 @@ plot_map <- function(ptd, ptp, leadtime,
   ))
   x$aldis_quant[x$aldis==quants[1]] <- labels[1]
   
- 
-  #magn <- Magnitude(quants)
-  
-  #quants_char <- decimal.align(signif(quants, digits = 3))
-  #quants_diff_char <- decimal.align(signif(quants_diff, digits = 3))
   
   # Function for creating scale labels in the plots
   lab <- function(x, quants, breaks) {
-    #return( format( round(quants[match(x, breaks)], rnd), nsmall = 2) ) #, nsmall = 2 s , digits = 3
-    #return(signif(quants[match(x, breaks)], digits=3))
-    #return(format(as.character(signif(quants[match(x, breaks)], digits=3))))
-    
-    #return(decimal.align(
-    #  signif(quants[match(x, breaks)], digits=3),
-    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
-    #  ndec = 3)
-    #  )
-    
-    #n <- c()
-    #for (i in seq(1, length(quants))) {
-    #  if (Magnitude(quants[i])>0) {
-    #    n[i] <- round(quants[i], 2-Magnitude(quants[i]))
-    #  } else {
-    #    n[i] <- format(round(quants[i], 2), nsmall = 2)
-    #  }
-    #}
-    
     return(decimal.align(
       format(round(quants[match(x, breaks)], 2), nsmall = 2),
       nint = 3, #Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
       ndec = 2 ))
-    #return(n[match(x, breaks)])
-    
-    #return(decimal.align(
-    #  n[match(x, breaks)],
-    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0}#,
-    #  #ndec = 2
-    #  )
-    #)
-    
-    #return(decimal.align(
-    #  round(quants[match(x, breaks)], 2),
-    #  nint = Magnitude(max(abs(quants))) + 1 + if(any(quants<0)) {+1} else {+0},
-    #  ndec = 2)
-    #)
-    
-    #return(decimal.align(signif(quants[match(x, breaks)], digits=3)))
-    #return(decimal.align(round(signif(quants[match(x, breaks)], digits=3), 2), nint = 3, ndec = 2))
-    #return(quants_char[match(x, breaks)])
     }
-  
-  
-  
-  
-  #signif(c(0, -0.4256, 12.579852), digits=3)
-  #format(as.character(signif(c(0, -0.4256, 12.579852), digits=3)))
-  #formatC(as.numeric(as.character(signif(c(0, -0.4256, 12.579852), digits=3))), digits = 2, format = "f")
-  
-  #decimal.align(signif(c(5.34, 0, -0.4256, -12.579852), digits=3), nint = 3, ndec = 3)
-  
-  #formatC(signif(c(0, -0.4256, 12.579852), digits=3), digits=3,format="fg", flag="#")
-  
-  #decimal.align(round(signif(c(5.34, 0, -0.4249, -12.549852), digits=3),2), nint = 3, ndec = 3)
-  #decimal.align(signif(round(c(5.34, 0, -0.4249, -12.549852),2), digits=3), nint = 3, ndec = 3)
   
   # Title of the legend
   legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
