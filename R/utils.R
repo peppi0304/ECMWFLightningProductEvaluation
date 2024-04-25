@@ -66,7 +66,7 @@ Sys.setenv("TZ" = "UTC")
 #' AE24_m7 <- plot_map(file.path("E:", "Uni", "Masterarbeit", "data"),
 #' file.path("E:", "Uni", "Masterarbeit", "plots"), 24, month = 7)
 #' 
-plot_map <- function(ptd, ptp, leadtime,
+plot_map <- function(ptd, ptp, leadtime_ini = NULL,
                      season = NULL,
                      month = NULL,
                      year = c(2019,2022),
@@ -79,7 +79,7 @@ plot_map <- function(ptd, ptp, leadtime,
     stop("Only select 'season' Or 'month' Or none of them to aggregate by.")
   }
   # Check if valid leadtime was selected
-  if (!any(leadtime == c(6, 12, 18, 24))) {
+  if (!any(leadtime_ini == c(6, 12, 18, 24)) & !is.null(leadtime_ini)) {
     stop("Leadtime can only be 6, 12, 18 or 24.")
   }
   # Check if the year range over which should be plotted over
@@ -97,17 +97,82 @@ plot_map <- function(ptd, ptp, leadtime,
   #st_crs(eu) <- 4326
   
   title <- "Lightning"
-  # Get corresponding title and paths for reading the the aggregated data,
-  # making a title and saving the plot
-  tpm <- title_path_maker(ptd, ptp, leadtime, year, title, season, month)
   
-  # Check if aggregated data exists and read it in, otherwise calculate it first
-  if (file.exists(tpm$ptagg)) {
-    x <- readRDS(tpm$ptagg)
-  } else if (!file.exists(tpm$ptagg)) {
-    x <- aggregate_data(ptd, ptp, leadtime, year, title, season, month,
-                        output = TRUE)
+  
+  if (is.null(leadtime_ini)) {
+    leadtime <- c(6, 12, 18, 24)
+    
+    df <- list()
+    
+    for (i in seq(1, length(leadtime))) {
+      # Get corresponding title and paths for reading the the aggregated data,
+      # making a title and saving the plot
+      tpm <- title_path_maker(ptd, ptp, leadtime[i], year, title, season, month)
+      
+      # Check if aggregated data exists and read it in, otherwise calculate it first
+      if (file.exists(tpm$ptagg)) {
+        df[[i]] <- readRDS(tpm$ptagg)
+      } else if (!file.exists(tpm$ptagg)) {
+        df[[i]] <- aggregate_data(ptd, ptp, leadtime[i], year, title, season, month,
+                                  output = TRUE)
+      }
+    }
+    
+    #dais <- c(1, 2, 3)
+    
+    x <- data.frame(longitude = df[[1]]$longitude, latitude = df[[1]]$latitude)
+    
+    x$aldis <- (df[[1]]$aldis + df[[2]]$aldis + df[[3]]$aldis + df[[4]]$aldis)/4
+    x["litota_06"] <- (df[[1]][sprintf("litota_%02d", leadtime[1])] + 
+                         df[[2]][sprintf("litota_%02d", leadtime[2])] +
+                         df[[3]][sprintf("litota_%02d", leadtime[3])] +
+                         df[[4]][sprintf("litota_%02d", leadtime[4])])/4
+    x["litota_30"] <- (df[[1]][sprintf("litota_%02d", leadtime[1] + 24)] + 
+                         df[[2]][sprintf("litota_%02d", leadtime[2] + 24)] +
+                         df[[3]][sprintf("litota_%02d", leadtime[3] + 24)] +
+                         df[[4]][sprintf("litota_%02d", leadtime[4] + 24)])/4
+    x["litota_54"] <- (df[[1]][sprintf("litota_%02d", leadtime[1] + 48)] + 
+                         df[[2]][sprintf("litota_%02d", leadtime[2] + 48)] +
+                         df[[3]][sprintf("litota_%02d", leadtime[3] + 48)] +
+                         df[[4]][sprintf("litota_%02d", leadtime[4] + 48)])/4
+    
+    x["E_A_diff_06"] <- (df[[1]][sprintf("E_A_diff_%02d", leadtime[1])] + 
+                           df[[2]][sprintf("E_A_diff_%02d", leadtime[2])] +
+                           df[[3]][sprintf("E_A_diff_%02d", leadtime[3])] +
+                           df[[4]][sprintf("E_A_diff_%02d", leadtime[4])])/4
+    x["E_A_diff_30"] <- (df[[1]][sprintf("E_A_diff_%02d", leadtime[1] + 24)] +
+                           df[[2]][sprintf("E_A_diff_%02d", leadtime[2] + 24)] +
+                           df[[3]][sprintf("E_A_diff_%02d", leadtime[3] + 24)] +
+                           df[[4]][sprintf("E_A_diff_%02d", leadtime[4] + 24)])/4
+    x["E_A_diff_54"] <- (df[[1]][sprintf("E_A_diff_%02d", leadtime[1] + 48)] + 
+                           df[[2]][sprintf("E_A_diff_%02d", leadtime[2] + 48)] +
+                           df[[3]][sprintf("E_A_diff_%02d", leadtime[3] + 48)] +
+                           df[[4]][sprintf("E_A_diff_%02d", leadtime[4] + 48)])/4
+    rm(df)
+    leadtime <- 6
+    tpm$title <- substr(tpm$title, 1, nchar(tpm$title)-22)
+    tpm$ptp <- paste0(substr(tpm$ptp, 1, nchar(tpm$ptp)-15), ".svg")
+    
+  } else {
+    leadtime <- leadtime_ini
+    # Get corresponding title and paths for reading the the aggregated data,
+    # making a title and saving the plot
+    tpm <- title_path_maker(ptd, ptp, leadtime, year, title, season, month)
+    
+    # Check if aggregated data exists and read it in, otherwise calculate it first
+    if (file.exists(tpm$ptagg)) {
+      x <- readRDS(tpm$ptagg)
+    } else if (!file.exists(tpm$ptagg)) {
+      x <- aggregate_data(ptd, ptp, leadtime, year, title, season, month,
+                          output = TRUE)
+    }
   }
+  
+  
+  
+  
+  
+  
   
 
   # Make quantiles of ALDIS data
@@ -281,8 +346,8 @@ plot_map <- function(ptd, ptp, leadtime,
   
   sum_plots <- function(scale_limits_x, scale_limits_y,
                         a, c, rnd_sum, text_size,
-                        set_sum_xxyy, leadtime,
-                        set_leadtime_xxyy1,
+                        set_sum_xxyy, leadtime, all_leadtimes,
+                        set_leadtime_xxyy1, leadtime_ini,
                         b = " flashes ") { # " \U2607 " # quote(" \U000026A1 ")
 
     return(list(
@@ -298,14 +363,16 @@ plot_map <- function(ptd, ptp, leadtime,
         xmin = set_sum_xxyy[1], xmax = set_sum_xxyy[2],
         ymin = set_sum_xxyy[3], ymax = set_sum_xxyy[4]),
       
-      annotation_custom(
-        grob = text_grob(sprintf("%02d to %02d UTC (+%02d to +%02dh)",
-                                 leadtime-6, leadtime, leadtime-6, leadtime),
-                         size = text_size),
-        xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
-        ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4])
-      
-    ))}
+      if(!is.null(leadtime_ini)) {
+        annotation_custom(
+          grob = text_grob(sprintf("%02d to %02d UTC (+%02d to +%02dh)",
+                                   leadtime-6, leadtime, all_leadtimes-6, all_leadtimes),
+                           size = text_size),
+          xmin = set_leadtime_xxyy1[1], xmax = set_leadtime_xxyy1[2],
+          ymin = set_leadtime_xxyy1[3], ymax = set_leadtime_xxyy1[4])
+      }
+      ))
+    }
   
   
   set_scale <- list(scale_x_continuous(labels = ~ format(round(.x, 1)),
@@ -354,8 +421,8 @@ plot_map <- function(ptd, ptp, leadtime,
   
   set_sum_plots_A <- sum_plots(scale_limits_x, scale_limits_y,
                                x[["aldis"]], set_sum_unit, rnd_sum, text_size,
-                               set_sum_xxyy, leadtime,
-                               set_leadtime_xxyy1)
+                               set_sum_xxyy, leadtime, all_leadtimes[1],
+                               set_leadtime_xxyy1, leadtime_ini)
   
   # ALDIS plot A
   A <- ggplot(data = x) +
@@ -406,15 +473,15 @@ plot_map <- function(ptd, ptp, leadtime,
     set_sum_plots_E <- sum_plots(scale_limits_x, scale_limits_y,
                                  x[[colu_name]],
                                  set_sum_unit, rnd_sum, text_size,
-                                 set_sum_xxyy, leadtime,
-                                 set_leadtime_xxyy1)
+                                 set_sum_xxyy, leadtime, all_leadtimes[i],
+                                 set_leadtime_xxyy1, leadtime_ini)
     
     set_sum_plots_E_diff <- sum_plots(scale_limits_x, scale_limits_y,
                                       x[[sprintf("E_A_diff_%02d",
                                                  all_leadtimes[i])]],
                                       set_sum_unit, rnd_sum, text_size,
-                                      set_sum_xxyy, leadtime,
-                                      set_leadtime_xxyy1_diff)
+                                      set_sum_xxyy, leadtime, all_leadtimes[i],
+                                      set_leadtime_xxyy1_diff, leadtime_ini)
     
     # Make ECMWF plots with the quantiles of ALDIS
     E <- ggplot(
@@ -526,11 +593,9 @@ plot_map <- function(ptd, ptp, leadtime,
                   ) #+
     #theme(plot.margin = margin(0,0,0,0, "mm"))
   
-  # Get title and path to plot from the title_path_maker variable
-  title <- tpm$title
-  ptp <- tpm$ptp
+  
   # Add title to figure
-  AE <- annotate_figure(AE, top = text_grob(title, color = "black",
+  AE <- annotate_figure(AE, top = text_grob(tpm$title, color = "black",
                                             face = "bold", size = text_size))
   
   # Get width and height for save_plot
@@ -542,7 +607,7 @@ plot_map <- function(ptd, ptp, leadtime,
   
   
   # Save the plot
-  save_plot(AE, ptp, width, height, saveas = saveas, bg = color_bg)
+  save_plot(AE, tpm$ptp, width, height, saveas = saveas, bg = color_bg)
   
   # Put plot the hole plot into a list AE and return it
   if (output) {
@@ -559,14 +624,55 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   #legend_title <- expression("\U000026A1 "*"(10 km)"^-2*"day"^-1)
   legend_title <- expression("flashes "*"(10 km)"^-2*" day"^-1)
   
-  
-  fp <- file.path(ptd, "MERGED",
-                  sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
-  if (file.exists(fp)) {
-    df <- readRDS(fp)
-  } else if (!file.exists(fp)) {
-    df <- combine_leadtimes(ptd, leadtime, output = TRUE)
+  if (is.null(leadtime)) {
+    leadtime <- c(6, 12, 18, 24)
+    
+    dfn <- list()
+    
+    for (i in seq(1, length(leadtime))) {
+      fp <- file.path(ptd, "MERGED",
+                      sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime[i] -6), leadtime[i]))
+      if (file.exists(fp)) {
+        dfn[[i]] <- readRDS(fp)
+      } else if (!file.exists(fp)) {
+        dfn[[i]] <- combine_leadtimes(ptd, leadtime[i], output = TRUE)
+      }
+    }
+    
+    df <- data.frame(longitude = dfn[[1]]$longitude, latitude = dfn[[1]]$latitude,
+                     year = dfn[[1]]$year, season = dfn[[1]]$season,
+                     month = dfn[[1]]$month, day = dfn[[1]]$day)
+    
+    df$aldis <-  c(dfn[[1]]$aldis, dfn[[2]]$aldis,
+                   dfn[[3]]$aldis, dfn[[4]]$aldis)
+    
+    df["litota_06"] <- c(dfn[[1]][sprintf("litota_%02d", leadtime[1])],
+                         dfn[[2]][sprintf("litota_%02d", leadtime[2])],
+                         dfn[[3]][sprintf("litota_%02d", leadtime[3])],
+                         dfn[[4]][sprintf("litota_%02d", leadtime[4])])
+    
+    df["litota_30"] <- c(dfn[[1]][sprintf("litota_%02d", leadtime[1] + 24)],
+                         dfn[[2]][sprintf("litota_%02d", leadtime[2] + 24)],
+                         dfn[[3]][sprintf("litota_%02d", leadtime[3] + 24)],
+                         dfn[[4]][sprintf("litota_%02d", leadtime[4] + 24)])
+    
+    df["litota_54"] <- c(dfn[[1]][sprintf("litota_%02d", leadtime[1] + 48)],
+                         dfn[[2]][sprintf("litota_%02d", leadtime[2] + 48)],
+                         dfn[[3]][sprintf("litota_%02d", leadtime[3] + 48)],
+                         dfn[[4]][sprintf("litota_%02d", leadtime[4] + 48)])
+    
+    
+  } else {
+    fp <- file.path(ptd, "MERGED",
+                    sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
+    if (file.exists(fp)) {
+      df <- readRDS(fp)
+    } else if (!file.exists(fp)) {
+      df <- combine_leadtimes(ptd, leadtime, output = TRUE)
+    }
   }
+  
+
   
   year_seq <- seq(year[1], year[2], 1)
   
@@ -583,7 +689,7 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
   }
   
   # All leadtimes for each day
-  all_leadtimes <- seq(leadtime, 72, 24)
+  all_leadtimes <- seq(leadtime[1], 72, 24)
   # 
   colu_name <- sprintf("litota_%02d", all_leadtimes)
   
