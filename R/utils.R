@@ -15,6 +15,8 @@ library("scales") # for scientific labels and hue_pal
 library("formatdown")
 library("gtable") # add empty gtable to plot_map
 library("prettyR") # for decimal.align for the labels
+library("metR") # geom_relief
+library("raster") # getData
 #library("evoper") # for Magnitude library("ivmte")
 Sys.setenv("TZ" = "UTC")
 
@@ -305,6 +307,50 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
       ndec = 2 ))
     }
   
+  
+  # SRTM load
+  if (file.exists(file.path(ptd, "srtm.rds"))) {
+    r <- readRDS(file.path(ptd, "srtm.rds"))
+    
+  } else {
+    countres <- c("DEU","CZE","AUT","HUN","SVK","SVN","HRV","ITA","LIE","CHE","BIH")
+    
+    # Manually for first country
+    mb <- raster::getData("GADM", country = "FRA", level = 0, path = file.path(ptd, "topo")) %>%
+      st_as_sf()
+    
+    getData("alt", country = "FRA", mask = TRUE, path = file.path(ptd, "topo"))
+    m <- raster(file.path(ptd, "topo", sprintf("%s_msk_alt.grd", "FRA")))
+    
+    # Merge all other countries to first manual country raster
+    for (i in countres) {
+      cat(i,"\n")
+      getData("alt", country = i, mask = TRUE, path = file.path(ptd, "topo"))
+      m <- raster::merge(m, raster(file.path(ptd, "topo", sprintf("%s_msk_alt.grd", i))))
+      
+      mb2 <- raster::getData("GADM", country = i, level = 0, path = file.path(ptd, "topo")) %>%
+        st_as_sf()
+      mb <- rbind(mb, mb2)
+    }
+    
+    # Crop to grid extent
+    e <- as(extent(8.05, 16.95, 45.05, 49.95), 'SpatialPolygons')
+    crs(e) <- "+proj=longlat +datum=WGS84 +no_defs"
+    r <- crop(m, e)
+    #mb <- crop(mb, e)
+    
+    r <- as.data.frame(r, xy = TRUE)
+    r <- na.omit(r)
+    
+    r$layer[r$layer<0] <- 0
+    #length(r[r$layer<0, "layer"])
+    
+    saveRDS(r, file.path(ptd, "srtm.rds"))
+    
+    rm(m, e, mb2)
+  }
+  
+  
   # Title of the legend
   legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
   
@@ -408,6 +454,25 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
                                                          colour = NA_character_)
                     ))
   
+  set_relief <- list(
+    #geom_relief(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 180, shadow = TRUE, alpha = 0.3, interpolate = FALSE)
+    
+    #geom_relief(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 180, shadow = TRUE, alpha = 0.3)
+    #geom_relief(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 180, shadow = FALSE, alpha = 0.3)
+    #geom_shadow(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 180, alpha = 0.3, range = c(0, 1))
+    
+    #geom_relief(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 60, shadow = TRUE, alpha = 0.3)
+    #geom_relief(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 60, shadow = FALSE, alpha = 0.3)
+    geom_shadow(data = r,
+                aes(x = x, y = y, z = layer), sun.angle = 60, alpha = 0.3, range = c(0, 1))
+                     )
+  
   set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
                                   palette = function(x) col, name = "",
                                   breaks = breaks[-c(1,length(breaks))],
@@ -429,6 +494,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
     geom_raster(aes(x = longitude, y = latitude, fill = aldis_quant),
                 hjust = raster_hjust, vjust = raster_vjust) +
     #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    set_relief +
     set_bin_sf +
     set +
     set_scale +
@@ -491,6 +557,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
       geom_raster(aes(x = longitude, y = latitude, fill = fil),
                   hjust = raster_hjust, vjust = raster_vjust) +
       #geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
+      set_relief +
       set_bin_sf +
       set +
       {if (i == 3) {list(
@@ -518,6 +585,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
       geom_raster(aes(x = longitude, y = latitude, fill = fil),
                   hjust = raster_hjust, vjust = raster_vjust) +
       #geom_tile(aes(x = longitude, y = latitude, fill = fil), colour = NA) + 
+      set_relief +
       binned_scale(aesthetics = "fill", scale_name = "stepsn", 
                    palette = function(x) col_diff, name = "",
                    breaks = breaks_diff[-c(1,length(breaks_diff))],
@@ -753,7 +821,9 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
           panel.background = element_rect(fill = "transparent",
                                           colour = NA_character_),
           axis.text = element_text(color = "black"),
-          panel.grid.major = element_line(linewidth = 0.5, color = "black"))
+          panel.border = element_rect(colour = "black",
+                                      fill = NA, linewidth = 0.5),
+          panel.grid.major = element_line(linewidth = 0.5, color = "gray90"))
   
   return(pdf_plot)
 }
