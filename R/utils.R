@@ -830,112 +830,188 @@ plot_pdf <- function(ptd, leadtime, year, season, month, text_size,
 
 
 
-plot_hovm <- function(ptd, ptp, aldis = TRUE, ecday = NULL) {
-  aldis <- TRUE
+plot_hovm <- function(ptd, ptp) {
+  
   leadtimes <- seq(6, 24, 6)
-  ecday <- 0
   
+  df <- list()
+  ea <- list()
+  df_agg <- list()
+  ea_agg <- list()
+  aldis <- c()
+  ec0 <- c()
+  ec1 <- c()
+  ec2 <- c()
+  ea0 <- c()
+  ea1 <- c()
+  ea2 <- c()
   
-  if (!is.null(ecday)) {
-    leadtimes <- leadtimes + 24*ecday
+  for (j in leadtimes) {
+    df[[sprintf("%i", j)]] <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_%02ih_to_%02ih.rds", j - 6, j)))
+    
+    ea[[sprintf("%i", j)]] <- df[[sprintf("%i", j)]]
+    
+    ea[[sprintf("%i", j)]][,7:9] <- df[[sprintf("%i", j)]][,7:9] - df[[sprintf("%i", j)]][,4:6]
+    ea[[sprintf("%i", j)]][,10:12] <- df[[sprintf("%i", j)]][,10:12] - df[[sprintf("%i", j)]][,4:6]
+    ea[[sprintf("%i", j)]][,13:15] <- df[[sprintf("%i", j)]][,13:15] - df[[sprintf("%i", j)]][,4:6]
+    
+    
+    
+    df_agg[[sprintf("%i", j)]] <- aggregate(. ~ season,
+                                            data = df[[sprintf("%i", j)]],
+                                            FUN = sum)
+    ea_agg[[sprintf("%i", j)]] <- aggregate(. ~ season,
+                                            data = ea[[sprintf("%i", j)]],
+                                            FUN = sum)
+    
+    aldis <- rbind(aldis, df_agg[[sprintf("%i", i)]][["aldis_abs"]])
+    ec0 <- rbind(ec0, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j)]])
+    ec1 <- rbind(ec1, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 24)]])
+    ec2 <- rbind(ec2, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 48)]])
+    
+    ea0 <- rbind(ea0, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j)]])
+    ea1 <- rbind(ea1, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 24)]])
+    ea2 <- rbind(ea2, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 48)]])
+    
+    
   }
-
   
+  rm(df, ea)
+  gc()
   
+  #dayec <- c(0, 1, 2)
   
-  df <- data.frame()
-  for (i in leadtimes) {
-    data <- readRDS(file.path(ptd, "MERGED", sprintf("E_A_2019_2022_%02d.rds", i)))
-    df <- rbind(df, data)
-    rm(data)
-    gc()
-  }
+  data <- list(aldis = aldis,
+               ec0 = ec0, ec1 = ec1, ec2 = ec2,
+               ea0 = ea0, ea1 = ea1, ea2 = ea2)
   
-  
-  
-  
-  
-  if (aldis == TRUE) {
-    df <- rename(df, vari = flash)
-    titl <- "ALDIS"
-    ptp <- file.path(ptp, "Hovm_ALDIS.svg")
-  }
-  
-  if (!is.null(ecday)) {
-    df <- rename(df, vari = litota)
-    titl <- sprintf("ECMWF +%dday", ecday)
-    ptp <- file.path(ptp, sprintf("Hovm_ECMWF_+%dday.svg", ecday))
-  }
-  
-  
-  
-  leadtimes <- seq(6, 72, 6)
-  
-  df <- rename(df, vari = litota)
-  titl <- "ECMWF"
-  ptp <- file.path(ptp, "Hovm_ECMWF.svg")
-  
-  
-  leadtimes <- seq(6, 72, 6)
-  
-  #df <- rename(df, vari = litota)
-  df$vari <- df$litota - df$flash
-  titl <- "ECMWF - ALDIS"
-  ptp <- file.path(ptp, "Hovm_ECMWF-ALDIS.svg")
-  col_hovm_seq <- divergingx_hcl(10, palette = "PiYG",
-                                 rev = FALSE)
-  
-  
-  
-  sums <- aggregate(vari ~ hour + season,
-                    data = df,
-                    FUN = sum)
-  sums$hour[sums$hour == 0] <- 24
-  
-  
-  quants_sums <- quantile(sums$vari, probs = seq(0, 1, 0.1))
-  
-  col_hovm_seq <- sequential_hcl(10, "Grays", rev = TRUE)
+  titles <- c("ALDIS",
+              "ECMWF +0 day", "ECMWF +1 day", "ECMWF +2 day",
+              "ECMWF - ALDIS +0 day", "ECMWF - ALDIS +1 day", "ECMWF - ALDIS +2 day")
   
   season_str <- c("DJF", "MAM", "JJA", "SON")
   season_index <- c(1,2,3,4)
   
+
+  col_grays <- sequential_hcl(10, "Grays", rev = TRUE)
+  col_div <- diverging_hcl(n = 19, h = c(340, 128), c = c(100, 120), l = c(30, 90), power = c(0.7, 1.3))
+  col <- col_grays
   
   digits <- 1
   scaling <- 1000
-  text_size <- 15
+  text_size <- 12
   color_bg <- "#FFFFFF"
   
-  labs <- format(sums$vari/scaling, trim = TRUE, digits = digits, scientific = FALSE)
-
+  for (j in seq(1, length(data))) {
+    #i <- 5
+    vari <- c(data[[j]])
+    title <- titles[j]
+    
+    quants <- quantile(vari, probs = seq(0, 1, 0.1))
+    
+    if (j>=5) {
+      rm(col, col_diff)
+      col_diff <- col_div
+      quants_diff <- quants
+      
+      half_length <- (length(col_diff)-1)/2
+      mid <- half_length + 1
+      
+      
+      quants_diff_neg <- rev(quants_diff[quants_diff<0])
+      quants_diff_pos <- quants_diff[quants_diff>=0]
+      
+      col_diff_neg <- rev(col_diff[1:(mid-1)])
+      col_neg_pos <- col_diff[mid] #"grey85" # "#C6C6C6"# "#A3A3A3"  #col_diff[mid]
+      col_diff_pos <- col_diff[(mid+1):length(col_diff)]
+      
+      
+      new_col_diff_neg <- c()
+      for (i in seq(2, length(quants_diff_neg), 1)) {
+        if (i==2 & (quants_diff_neg[i-1]==quants_diff_neg[i])) {
+          new_col_diff_neg[i-1] <- col_diff_neg[i]
+        } else if (quants_diff_neg[i-1]==quants_diff_neg[i]) {
+          new_col_diff_neg[i-1] <- new_col_diff_neg[i-2]
+        } else {
+          new_col_diff_neg[i-1] <- col_diff_neg[i]
+        }
+      }
+      
+      quants_diff_neg <- rev(quants_diff_neg)
+      col_diff_neg <- rev(new_col_diff_neg)
+      
+      #i = 3
+      new_col_diff_pos <- c()
+      c0 <- 0
+      for (i in seq(2, length(quants_diff_pos), 1)) {
+        if (quants_diff_pos[i-1]==0 & quants_diff_pos[i]==0) {
+          new_col_diff_pos[i-1] <- "#FFFFFF"
+          c0 <- c0 + 1
+        } else if (quants_diff_pos[i-1]==quants_diff_pos[i]) {
+          new_col_diff_pos[i-1] <- new_col_diff_pos[i-2]
+        } else {
+          new_col_diff_pos[i-1] <- col_diff_pos[i-1-c0]
+        }
+      }
+      
+      col_diff_pos <- new_col_diff_pos
+      
+      
+      col_diff <- c(col_diff_neg, col_neg_pos, col_diff_pos)
+      
+      
+      uniq_quants_diff <- unique(quants_diff)
+      uniq_lab_diff <- match(uniq_quants_diff, quants_diff)-1
+      
+      
+      col <- col_diff
+      quants <- quants_diff
+      
+    }
+    
+    
+    labs <- format(vari/scaling, trim = TRUE, digits = digits, scientific = FALSE)
+    
+    #titles_path <- c("ALDIS",
+    #                 "ECMWF_+0_day", "ECMWF_+1_day", "ECMWF_+2_day",
+    #                 "ECMWF_-_ALDIS_+0 day", "ECMWF_-_ALDIS_+1_day", "ECMWF_-_ALDIS_+2_day")
+    ptpi <- file.path(ptp, sprintf("Hovm_%s.svg", title))
+    
+    dat <- expand.grid(leadtimes = leadtimes, season = season_index)
+    dat$vari <- vari
+    
+    Hovm <- ggplot(dat, aes(x = season, y = leadtimes , fill = vari)) +
+      geom_raster(hjust = 0.5, vjust = 0) +
+      binned_scale(aesthetics = "fill",
+                   scale_name = "stepsn", 
+                   palette = function(x) col,
+                   breaks = quants[-c(1, length(quants))],
+                   limits = quants[c(1, length(quants))],
+                   show.limits = TRUE, 
+                   guide = "colorsteps",
+                   labels = ~ decimal.align( format(round(.x/scaling, 1), nsmall = 1), nint = 5, ndec = 1), #~ format(.x/scaling, digits = digits, scientific = FALSE), #label_scientific(digits = digits), # ~ format_power(.x, digits = 3, format = "engr"), #label_scientific(digits = digits),
+                   name = "flashes" # quote(" \U000026A1 ")# ~ round(.x, 3)
+      ) +
+      scale_x_continuous(name = "Season", breaks = season_index, labels = season_str, limits = c(0.5, 4.5), expand = c(0, 0)) +
+      scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) +
+      geom_label(aes(x = season, y = leadtimes - 3, label = labs), colour = "black", size = 4, fill = "white") +
+      theme(legend.text = element_text(hjust = 1), text = element_text(size = text_size), legend.key.height = unit(1, "cm"))
+    
+    
+    title <- sprintf("Number of %s flashes in the region in %d", title, scaling)
+    Hovm <- annotate_figure(Hovm, top = text_grob(title, color = "black",
+                                                  face = "bold", size = text_size))
+    
+    
+    save_plot(Hovm, ptpi, 6, 4.5,
+              saveas = "pdfpng", bg = color_bg)
+    rm(ptpi, dat, vari, quants)
+    
+  }
   
-  # geom tile centers around value
-  Hovm <- ggplot(sums, aes(x = season, y = hour , fill = vari)) +
-    geom_raster(hjust = 0.5, vjust = 1) +
-    binned_scale(aesthetics = "fill",
-                 scale_name = "stepsn", 
-                 palette = function(x) col_hovm_seq,
-                 breaks = quants_sums[-c(1, length(quants_sums))],
-                 limits = quants_sums[c(1, length(quants_sums))],
-                 show.limits = TRUE, 
-                 guide = "colorsteps",
-                 labels = ~ format(.x/scaling, digits = digits, scientific = FALSE), #label_scientific(digits = digits), # ~ format_power(.x, digits = 3, format = "engr"), #label_scientific(digits = digits),
-                 name = quote(" \U000026A1 ")# ~ round(.x, 3)
-    ) +
-    scale_x_continuous(name = "Season", breaks = season_index, labels = season_str, limits = c(0.5, 4.5), expand = c(0, 0)) +
-    scale_y_continuous(name = "Time of day UTC", breaks = c(0, leadtimes), limits = c(0, 24), expand = c(0, 0)) +
-    geom_label(aes(x = season, y = hour + 3, label = labs), colour = "black", size = 4, fill = "white") +
-    theme(legend.text.align = 1, text = element_text(size = text_size), legend.key.height = unit(1, "cm"))
+ 
   
-  
-  title <- sprintf("Number of %s flashes in the region in %d", titl, scaling)
-  Hovm <- annotate_figure(Hovm, top = text_grob(title, color = "black",
-                                                face = "bold", size = text_size))
-  
-  
-  save_plot(Hovm, ptp, 6, 4.5,
-            saveas = "svgpng", bg = color_bg)
-  
+ 
   
   
   }
