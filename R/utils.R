@@ -864,14 +864,14 @@ plot_hovm <- function(ptd, ptp) {
                                             data = ea[[sprintf("%i", j)]],
                                             FUN = sum)
     
-    aldis <- rbind(aldis, df_agg[[sprintf("%i", i)]][["aldis_abs"]])
-    ec0 <- rbind(ec0, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j)]])
-    ec1 <- rbind(ec1, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 24)]])
-    ec2 <- rbind(ec2, df_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 48)]])
+    aldis <- rbind(aldis, df_agg[[sprintf("%i", j)]][["aldis_abs"]])
+    ec0 <- rbind(ec0, df_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j)]])
+    ec1 <- rbind(ec1, df_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j + 24)]])
+    ec2 <- rbind(ec2, df_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j + 48)]])
     
-    ea0 <- rbind(ea0, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j)]])
-    ea1 <- rbind(ea1, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 24)]])
-    ea2 <- rbind(ea2, ea_agg[[sprintf("%i", i)]][[sprintf("litota_abs_%02i", j + 48)]])
+    ea0 <- rbind(ea0, ea_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j)]])
+    ea1 <- rbind(ea1, ea_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j + 24)]])
+    ea2 <- rbind(ea2, ea_agg[[sprintf("%i", j)]][[sprintf("litota_abs_%02i", j + 48)]])
     
     
   }
@@ -910,7 +910,7 @@ plot_hovm <- function(ptd, ptp) {
     quants <- quantile(vari, probs = seq(0, 1, 0.1))
     
     if (j>=5) {
-      rm(col, col_diff)
+      rm(col)
       col_diff <- col_div
       quants_diff <- quants
       
@@ -965,6 +965,7 @@ plot_hovm <- function(ptd, ptp) {
       
       
       col <- col_diff
+      rm(col_diff)
       quants <- quants_diff
       
     }
@@ -1001,6 +1002,13 @@ plot_hovm <- function(ptd, ptp) {
     title <- sprintf("Number of %s flashes in the region in %d", title, scaling)
     Hovm <- annotate_figure(Hovm, top = text_grob(title, color = "black",
                                                   face = "bold", size = text_size))
+    
+    # plot hovm in relative amount of the whole day instead of absolute numbers
+    ##data[[j]][,1]/sum(data[[j]][,1])
+    ## data[[1]]/colSums(data[[1]])
+    #dat_rel <- t(t(data[[j]])/colSums(data[[j]]))
+    #t6 <- dat_rel[[j]][1,]
+    #Diu <- 
     
     
     save_plot(Hovm, ptpi, 6, 4.5,
@@ -1424,9 +1432,9 @@ save_plot <- function(AE, ptp, width, height,
   # Save AE plot in either svg, png or both file types
   if (saveas=="pdf") {
     
-    #svglite(ptp, bg = bg, width = width, height = height)
-    #print(AE)
-    #dev.off()
+    svglite(ptp, bg = bg, width = width, height = height)
+    print(AE)
+    dev.off()
     
     # pdf
     ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "pdf", sep = "")
@@ -1442,11 +1450,11 @@ save_plot <- function(AE, ptp, width, height,
     
   } else if (saveas=="pdfpng" | saveas == "pngpdf") {
     # svg
-    #svglite(ptp, bg = bg, width = width, height = height)
-    ##svg(ptp, bg = bg, width = width, height = height)
-    ##, pointsize = 200, scaling = 1)
-    #print(AE)
-    #dev.off()
+    svglite(ptp, bg = bg, width = width, height = height)
+    #svg(ptp, bg = bg, width = width, height = height)
+    #, pointsize = 200, scaling = 1)
+    print(AE)
+    dev.off()
     
     # pdf
     ptp <- paste(substr(ptp, 1, nchar(ptp)-3), "pdf", sep = "")
@@ -1492,6 +1500,7 @@ calc_area_time <- function(data) { #, ptd, savename = "area_df.rds"
   utime <- unique(data$time)
   
   df_area <- expand.grid(longitude = ulong, latitude = ulat)
+  # Add column area to df_area
   df_area <- calc_area(df_area)
   
   df_area_time <- crossing(df_area, time = utime)
