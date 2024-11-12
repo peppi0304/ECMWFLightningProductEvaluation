@@ -4,7 +4,7 @@ Sys.setenv("TZ" = "UTC")
 source("C:/ecmwflightningproductevaluation/R/utils.R")
 
 library("ncdf4")
-library("lubridate")
+#library("lubridate") # if tidyverse then not needed
 library("dplyr")
 library("tidyverse")
 #library("purrr")
@@ -12,8 +12,8 @@ library("sf")
 library("units")
 
 # Data path
-ptd <- file.path("E:", "Uni", "Masterarbeit", "data")
-
+ptd <- file.path("C:", "Data", "Uni", "Masterarbeit", "data")
+ptpg <- file.path("C:", "Data", "Uni", "Masterarbeit", "programs")
 
 # ALDIS -------------------------------------------------------------------
 
@@ -204,6 +204,21 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
   
   #E_A$litota_bin <- as.integer(E_A$litota_bin)
   
+  # Add topoheight from ECMWF to it
+  if (file.exists(file.path(ptd, "topo.rds"))) {
+    ec <- readRDS(file.path(ptd, "topo.rds"))
+  } else {
+    source(file.path(ptpg, "topo.r"))
+  }
+  
+  df_ec <- crossing(ec, time = unique(E_A$time))
+  E_A <- inner_join(E_A, df_ec, by = c("time", "longitude", "latitude"))
+  
+  # Could decrease file size by 60%
+  #E_A$height <- as.integer(round(E_A$height*1000))
+  #E_A$area <- as.integer(round(E_A$area))
+  
+  
   # Add year, month, day, hour and season as seperate columns for easier
   # calculations later
   E_A$year <- as.integer(year(E_A$time))
@@ -232,7 +247,7 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
                  sprintf("litota_%02d", triplet[3]),
                  sprintf("litota_abs_%02d", triplet[3]),
                  sprintf("litota_abs_bin_%02d", triplet[3]),
-                 "year", "season", "month", "day", "hour", "area")
+                 "year", "season", "month", "day", "hour", "area", "height")
               ]
   
   E_A <- arrange(E_A, time, longitude, latitude)
