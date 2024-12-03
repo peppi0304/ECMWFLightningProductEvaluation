@@ -1275,7 +1275,7 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
   }
   
   
-  # Read in the corresponding combined_leadtimes data.frame file
+  # Read in the corresponding combined_leadtimes merge_data.R data.frame file
   fp <- file.path(ptd, "MERGED",
                   sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
   x <- readRDS(fp)
