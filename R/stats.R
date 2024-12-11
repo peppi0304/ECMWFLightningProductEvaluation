@@ -2,6 +2,8 @@ rm(list = ls())
 library(ggplot2)
 library(scales)
 library(svglite)
+library(ggpubr)
+library(gtable)
 Sys.setenv("TZ" = "UTC")
 
 
@@ -41,7 +43,7 @@ for (leadtime in leadtimes) {
   df[[leadtime]] <- readRDS(fp)
 }
 
-
+days <- seq(0,2)
 
 # CSI in 3 height categories 0 500 1200 -----------------------------------
 
@@ -50,7 +52,7 @@ for (leadtime in leadtimes) {
 
 # CSI TS critical success index threat score
 
-days <- seq(0,2)
+
 
 CSI <- matrix(data= NA, nrow = length(leadtimes), ncol = length(days))
 colnames(CSI) <- c("+0 day", "+1 day", "+2 day")
@@ -364,7 +366,6 @@ save_stat(CSI_plot_layer_percent, file.path(ptp, "CSI_layer_percent.svg"))
 
 
 
-
 for (leadtime in leadtimes) {
   #leadtime <- 18
   for (day in days) {
@@ -383,3 +384,175 @@ for (leadtime in leadtimes) {
 }
 
 
+
+
+#CSI_calc_df <- data.frame(expand.grid(leadtimes = leadtimes, days = c("+0 day", "+1 day", "+2 day"), layers = layers, CSI = NA))
+
+#which(CSI_calc_df$leadtimes == 6 & CSI_calc_df$days == "+0 day" & CSI_calc_df$layers == 200)
+
+
+#for (leadtime in leadtimes) {
+#  #leadtime <- 6
+#  for (day in days) {
+#    #day <- 0
+#    CSI_layers_vec <- c()
+#    for (layer in layers) {
+#      #layer <- 100
+#      index <- which(CSI_calc_df$leadtimes == leadtime & CSI_calc_df$days == sprintf("+%d day", day) & CSI_calc_df$layers == layer)
+#      CSI_calc_df$CSI[index] <- CSI_layers[[layer]][leadtime/6, day+1]
+#      
+#    }
+#    
+#  }
+#}
+
+
+CSI_calc_df_empty <- data.frame(expand.grid(days = c("+0 day", "+1 day", "+2 day"), layers = layers, CSI = NA))
+
+CSI_calc_list <- list()
+
+
+
+for (leadtime in leadtimes) {
+  #leadtime <- 6
+  CSI_calc_list[[leadtime]] <- CSI_calc_df_empty
+  for (day in days) {
+    #day <- 0
+    CSI_layers_vec <- c()
+    for (layer in layers) {
+      #layer <- 100
+      index <- which(CSI_calc_df_empty$days == sprintf("+%d day", day) & CSI_calc_df_empty$layers == layer)
+      #CSI_calc_df$CSI[index] <- CSI_layers[[layer]][leadtime/6, day+1]
+      
+      CSI_calc_list[[leadtime]]$CSI[index] <-  CSI_layers[[layer]][leadtime/6, day+1]
+      
+    }
+    
+  }
+}
+
+
+CSI_max <- max(c(CSI_calc_list[[6]]$CSI, CSI_calc_list[[12]]$CSI, CSI_calc_list[[18]]$CSI, CSI_calc_list[[24]]$CSI))
+
+
+lw <- 0.7
+al <- 1
+colr <- hue_pal()(4)
+text_size <- 17
+
+CSI_calc_plot <- list()
+
+for (leadtime in leadtimes) {
+  CSI_calc_plot[[leadtime]] <- ggplot(data = CSI_calc_list[[leadtime]], aes(x = layers, y = CSI, color = days)) +
+    #geom_line(linewidth = lw, alpha = al) +
+    geom_point(alpha = al) +
+    scale_color_manual(name = "",
+                       #breaks = c("ya", "y1", "y2", "y3"),
+                       values = c("+0 day" = colr[2],
+                                  "+1 day" = colr[3],
+                                  "+2 day" = colr[4])) +
+    {if (leadtime==24) {
+      list(scale_x_continuous(name = "Layer (m)",
+                              breaks = c(seq(0, 2900, 500), 2900),
+                              #minor_breaks = layers,
+                              limits = c(0, layers[length(layers)]),
+                              expand = c(0, 0) ),
+           scale_y_continuous(name = "CSI",
+                              position = "left",
+                              breaks = seq(0, CSI_max+0.02, 0.04),
+                              #minor_breaks = seq(0, CSI_max+0.02, 0.02),
+                              limits = c(0, max(seq(0, CSI_max+0.02, 0.02))),
+                              expand = c(0, 0) ))
+    }
+      else {
+        list(scale_x_continuous(name = "",
+                                breaks = c(seq(0, 2900, 500), 2900),
+                                #minor_breaks = layers,
+                                limits = c(0, layers[length(layers)]),
+                                expand = c(0, 0) ),
+             scale_y_continuous(name = "",
+                                position = "left",
+                                breaks = seq(0, CSI_max+0.02, 0.04),
+                                #minor_breaks = seq(0, CSI_max+0.02, 0.02),
+                                limits = c(0, max(seq(0, CSI_max+0.02, 0.02))),
+                                expand = c(0, 0) ))
+      }} +
+    theme(legend.position = "right",
+          plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+          text = element_text(size = text_size, color = "black"),
+          #plot.background = element_rect(fill = "transparent",
+          #                               colour = NA_character_),
+          panel.background = element_rect(fill = "transparent",
+                                          colour = NA_character_),
+          axis.text = element_text(color = "black"),
+          #panel.border = element_rect(colour = NA_character_,
+          #                            fill = NA, linewidth = 0.5),
+          panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
+          #panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
+          #panel.grid.minor.x = element_line(linewidth = 0.5, color = "gray90")
+    )
+}
+
+
+empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+
+leg <- get_legend
+
+CSI_calc_plot_combined <- ggarrange(CSI_calc_plot[[6]], CSI_calc_plot[[12]],
+                                    CSI_calc_plot[[18]], CSI_calc_plot[[24]],
+                labels = c("Leadtime 00 to 06 UTC",
+                           "Leadtime 06 to 12 UTC",
+                           "Leadtime 12 to 18 UTC",
+                           "Leadtime 18 to 24 UTC"),
+                font.label = list(size = text_size, color = "black",
+                                  face = "bold", family = NULL),
+                nrow = 4, ncol = 1,
+                #heights = 20,
+                #widths = c(plot_width, 1, plot_width+0.19), legend = "none",
+                #label.x = label_x_indent, label.y = label_y_indent,
+                hjust = 0, vjust = 0#, font.label = list(size = text_size)
+) 
+
+
+
+CSI_calc_plot_combined
+
+save_stat(CSI_calc_plot_combined, file.path(ptp, "CSI_all_leadtimes.svg"), width = 8, height = 15)
+
+
+
+
+
+#CSI_calc_plot <- ggplot(data = CSI_calc_list[[6]], aes(x = layers, y = CSI, color = days)) +
+#  #geom_line(linewidth = lw, alpha = al) +
+#  geom_point(alpha = al) +
+#  scale_color_manual(name = "",
+#                     #breaks = c("ya", "y1", "y2", "y3"),
+#                     values = c("+0 day" = colr[2],
+#                                "+1 day" = colr[3],
+#                                "+2 day" = colr[4])) +
+#  scale_x_continuous(name = "Layer",
+#                     breaks = c(seq(0, 2900, 500), 2900),
+#                     minor_breaks = layers,
+#                     limits = c(0, layers[length(layers)]),
+#                     expand = c(0, 0) ) +
+#  scale_y_continuous(name = "CSI",
+#                     position = "left",
+#                     breaks = seq(0, CSI_max+0.02, 0.04),
+#                     minor_breaks = seq(0, CSI_max+0.02, 0.02),
+#                     limits = c(0, max(seq(0, CSI_max+0.02, 0.02))),
+#                     expand = c(0, 0) ) +
+#  theme(legend.position = "right",
+#        plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+#        text = element_text(size = text_size, color = "black"),
+#        #plot.background = element_rect(fill = "transparent",
+#        #                               colour = NA_character_),
+#        panel.background = element_rect(fill = "transparent",
+#                                        colour = NA_character_),
+#        axis.text = element_text(color = "black"),
+#        #panel.border = element_rect(colour = NA_character_,
+#        #                            fill = NA, linewidth = 0.5),
+#        panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
+#        panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
+#        panel.grid.minor.x = element_line(linewidth = 0.5, color = "gray90")
+#  )
