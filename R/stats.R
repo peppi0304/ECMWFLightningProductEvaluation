@@ -61,6 +61,23 @@ CSI_calc <- function(df, logi) {
 }
 
 
+
+TS_calc_short <- function(measurement, forecast, logi = TRUE) {
+  
+  # yes observed, yes forecasted
+  a <- sum((measurement[logi]==1 & forecast[logi]==1))
+  # no observed, yes forecasted
+  b <- sum((measurement[logi]==0 & forecast[logi]==1))
+  # yes observed, no forecasted
+  c <- sum((measurement[logi]==1 & forecast[logi]==0))
+  
+  TS <- a / (a + b + c)
+  
+  rm(a, b, c)
+  return(TS)
+}
+
+
 # Init --------------------------------------------------------------------
 
 
@@ -86,9 +103,36 @@ days <- seq(0,2)
 
 
 
+# Simple forecast models --------------------------------------------------
 
+indexa <- min(which(max(df[[6]]$time)==df[[6]]$time))
+indexb <- length(df[[6]]$time)
 
+# persistence
+df[[6]]$aldis_abs_bin_pers <- c(rep(0, 89*49), df[[6]]$aldis_abs_bin[-c(indexa:indexb)])
+df[[12]]$aldis_abs_bin_pers <- c(rep(0, 89*49), df[[12]]$aldis_abs_bin[-c(indexa:indexb)])
+df[[18]]$aldis_abs_bin_pers <- c(rep(0, 89*49), df[[18]]$aldis_abs_bin[-c(indexa:indexb)])
+df[[24]]$aldis_abs_bin_pers <- c(rep(0, 89*49), df[[24]]$aldis_abs_bin[-c(indexa:indexb)])
 
+TS_pers <- c(
+  TS_calc_short(df[[6]]$aldis_abs_bin, df[[6]]$aldis_abs_bin_pers),
+  TS_calc_short(df[[12]]$aldis_abs_bin, df[[12]]$aldis_abs_bin_pers),
+  TS_calc_short(df[[18]]$aldis_abs_bin, df[[18]]$aldis_abs_bin_pers),
+  TS_calc_short(df[[24]]$aldis_abs_bin, df[[24]]$aldis_abs_bin_pers)
+)
+
+# persistence 2
+df[[6]]$aldis_abs_bin_pers2 <- c(rep(0, 2*89*49), df[[6]]$aldis_abs_bin[-c((indexa-89*49):indexb)])
+df[[12]]$aldis_abs_bin_pers2 <- c(rep(0, 2*89*49), df[[12]]$aldis_abs_bin[-c((indexa-89*49):indexb)])
+df[[18]]$aldis_abs_bin_pers2 <- c(rep(0, 2*89*49), df[[18]]$aldis_abs_bin[-c((indexa-89*49):indexb)])
+df[[24]]$aldis_abs_bin_pers2 <- c(rep(0, 2*89*49), df[[24]]$aldis_abs_bin[-c((indexa-89*49):indexb)])
+
+TS_pers2 <- c(
+  TS_calc_short(df[[6]]$aldis_abs_bin, df[[6]]$aldis_abs_bin_pers2),
+  TS_calc_short(df[[12]]$aldis_abs_bin, df[[12]]$aldis_abs_bin_pers2),
+  TS_calc_short(df[[18]]$aldis_abs_bin, df[[18]]$aldis_abs_bin_pers2),
+  TS_calc_short(df[[24]]$aldis_abs_bin, df[[24]]$aldis_abs_bin_pers2)
+)
 # CSI in 3 height categories 0 500 1200 -----------------------------------
 
 
@@ -154,7 +198,7 @@ colr <- hue_pal()(4)
 text_size <- 17
 
 
-CSI_df <- data.frame(expand.grid(leadtimes = leadtimes, days = c("+0 day", "+1 day", "+2 day")), CSI = c(CSI))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
+CSI_df <- data.frame(expand.grid(leadtimes = leadtimes, days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day")), CSI = c(CSI, TS_pers, TS_pers2))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
 
 CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
   geom_line(linewidth = lw, alpha = al) +
@@ -162,7 +206,9 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
                      #breaks = c("ya", "y1", "y2", "y3"),
                      values = c("+0 day" = colr[2],
                                 "+1 day" = colr[3],
-                                "+2 day" = colr[4])) +
+                                "+2 day" = colr[4],
+                                "persistence +0 day" = colr[1],
+                                "persistence +1 day" = "pink")) +
   scale_x_continuous(name = "Time of day (UTC)",
                      breaks = c(6, 12, 18, 24),
                      labels = ~ sprintf("%02d to %02d", .x - 6, .x),
@@ -193,6 +239,8 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
 #CSI_plot
 
 save_stat(CSI_plot, file.path(ptp, "TS.svg"), width = 7)
+
+
 
 CSI_rel_max <- max(c(CSI_500_rel, CSI_500_1200_rel, CSI_1200_rel))
 CSI_rel_min <- min(c(CSI_500_rel, CSI_500_1200_rel, CSI_1200_rel))
@@ -284,6 +332,20 @@ for (layer in layers) {
 }
 
 
+TS_pers_layers <- list()
+emptyvector <- c()
+
+
+for (layer in layers) {
+  TS_pers_layers[[6]] <- list()
+  TS_pers_layers[[6]][[layer]] <- TS_calc_short(df[[6]]$aldis_abs_bin, df[[6]]$aldis_abs_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[12]] <- list()
+  TS_pers_layers[[12]][[layer]] <- TS_calc_short(df[[12]]$aldis_abs_bin, df[[12]]$aldis_abs_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[18]] <- list()
+  TS_pers_layers[[18]][[layer]] <- TS_calc_short(df[[18]]$aldis_abs_bin, df[[18]]$aldis_abs_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[24]] <- list()
+  TS_pers_layers[[24]][[layer]] <- TS_calc_short(df[[24]]$aldis_abs_bin, df[[24]]$aldis_abs_bin_pers, logi = logical_list == layer)
+}
 
 
 
@@ -322,6 +384,7 @@ for (leadtime in leadtimes) {
     
   }
 }
+
 
 
 CSI_max <- max(c(CSI_calc_list[[6]]$CSI, CSI_calc_list[[12]]$CSI, CSI_calc_list[[18]]$CSI, CSI_calc_list[[24]]$CSI))
