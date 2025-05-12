@@ -147,100 +147,107 @@ if (detectCores()>1) { ## no point otherwise
   ## could also use makeForkCluster, but read warnings first!
 } else cl <- NULL
 
-#day_of_year(ymd("2020-01-05"))
+#GAM on absolute data
+# BAM06
 df[[6]]$yday <- as.POSIXlt(df[[6]]$time)$yday
 
-#GAM on binary data
-#GAM06_bin <- gam(aldis_abs_bin ~ s(height, k = 5) + s(yday, bs = "cc") + litota_abs_bin_06, data = df[[6]])
-#GAM on absolute data
-GAM06 <- gam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_06, bs = "cr"), data = df[[6]])
-BAM06 <- bam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_06, bs = "cr"), data = df[[6]], cluster = cl)
-#GAM06 <- gam(aldis_abs ~ ns(height, df = 5) + ns(yday, df = 5) + ns(litota_abs_06, df = 5), data = df[[6]])
+#BAM06 <- bam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") +
+#               s(litota_abs_06, k = 12, bs = "cr") +
+#               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+#             data = df[[6]], discrete = TRUE, cluster = cl)
 
-# GAM 06 poisson
-#GAM06_poisson <- bam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_06, bs = "cr"),
-#                     data = df[[6]], family = poisson, cluster = cl)
+start.time <- Sys.time()
 
-#pred_GAM06_poisson <- predict(GAM06_poisson, df[[6]], cluster = cl)
-#bin_pred_GAM06_poisson <- NA[1:((4*365+1)*89*49)]
-#bin_pred_GAM06_poisson[pred_GAM06_poisson>=1] <- 1
-#bin_pred_GAM06_poisson[pred_GAM06_poisson<1] <- 0
+BAM06 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
+               s(litota_abs_06, k = 12, bs = "cr") +
+               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+             data = df[[6]], discrete = TRUE, nthreads = 8) # , nthreads = 8)#method="fREML", cluster = cl)
 
-#TS_GAM06_poisson <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_GAM06_poisson)
+end.time <- Sys.time()
+time_save <- end.time - start.time
+time_save
 
-# GAM 06 lonlat
-GAM06_lonlat <- gam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") + s(litota_abs_06, k = 12, bs = "cr")
-                    + s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-                     data = df[[6]])
+start.time <- Sys.time()
 
-#GAM06_lonlat <- gam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") + s(litota_abs_06, k = 12, bs = "cr")
-#                    + ti(longitude, latitude, bs = c("cr","cr")),
-#                    data = df[[6]])
+BAM06_false <- bam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") +
+               s(litota_abs_06, k = 12, bs = "cr") +
+               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+             data = df[[6]], cluster = cl)
 
-#GAM06_lonlat <- gam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_06, bs = "cr")
-#                    + ti(longitude, latitude, bs = c("tp","tp")),
-#                    data = df[[6]])
+end.time <- Sys.time()
+time_save <- end.time - start.time
+time_save
 
 
-#pred_GAM06_lonlat <- predict(GAM06_lonlat, df[[6]], cluster = cl)
-#bin_pred_GAM06_lonlat <- NA[1:((4*365+1)*89*49)]
-#bin_pred_GAM06_lonlat[pred_GAM06_lonlat>=1] <- 1
-#bin_pred_GAM06_lonlat[pred_GAM06_lonlat<1] <- 0
-
-#TS_GAM06_lonlat <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_GAM06_lonlat)
-
-
-#pen.edf(GAM06)
-#plot.gam(GAM06, shift = GAM06$coefficients[1], col = "darkgreen", lwd = 1.8)
-#lines(Tmean, type = "p", col = "grey", pch = 20, cex = 0.7)
-
-#pred_GAM06_bin <- predict(GAM06_bin, df[[6]])
-#TS_calc_short(df[[6]]$aldis_abs_bin, pred_GAM06_bin)
-
-
-# GAM make absolute GAM to binary again
-# GAM06
-
-pred_GAM06 <- predict(GAM06, df[[6]], cluster = cl)
 pred_BAM06 <- predict(BAM06, df[[6]], cluster = cl)
-bin_pred_GAM06 <- NA[1:((4*365+1)*89*49)]
-bin_pred_GAM06[pred_GAM06>=1] <- 1
-bin_pred_GAM06[pred_GAM06<1] <- 0
-  
-TS_GAM06 <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_GAM06)
+bin_pred_BAM06 <- NA[1:((4*365+1)*89*49)]
+bin_pred_BAM06[pred_BAM06>=1] <- 1
+bin_pred_BAM06[pred_BAM06<1] <- 0
 
-# GAM12
+pred_BAM06_false <- predict(BAM06_false, df[[6]], cluster = cl)
+bin_pred_BAM06_false <- NA[1:((4*365+1)*89*49)]
+bin_pred_BAM06_false[pred_BAM06_false>=1] <- 1
+bin_pred_BAM06_false[pred_BAM06_false<1] <- 0
+
+sum(pred_BAM06-pred_BAM06_false)
+sum(abs(pred_BAM06-pred_BAM06_false))
+#sum(pred_BAM06)
+#sum(pred_BAM06_false)
+max(pred_BAM06-pred_BAM06_false)
+which.max(pred_BAM06-pred_BAM06_false)
+pred_BAM06[2526248]
+pred_BAM06_false[2526248]
+
+sum(bin_pred_BAM06-bin_pred_BAM06_false)
+#max(bin_pred_BAM06-bin_pred_BAM06_false)
+#which.max(bin_pred_BAM06-bin_pred_BAM06_false)
+#bin_pred_BAM06[1]
+#bin_pred_BAM06_false[1]
+
+TS_BAM06 <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_BAM06)
+TS_BAM06_false <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_BAM06_false)
+
+# BAM12
 df[[12]]$yday <- as.POSIXlt(df[[12]]$time)$yday
-GAM12 <- gam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_12, bs = "cr"), data = df[[12]])
+BAM12 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
+               s(litota_abs_12, k = 12, bs = "cr") +
+               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+             data = df[[12]], discrete = TRUE, nthreads = 8)#, cluster = cl)
 
-pred_GAM12 <- predict(GAM12, df[[12]])
-bin_pred_GAM12 <- NA[1:((4*365+1)*89*49)]
-bin_pred_GAM12[pred_GAM12>=1] <- 1
-bin_pred_GAM12[pred_GAM12<1] <- 0
+pred_BAM12 <- predict(BAM12, df[[12]], cluster = cl)
+bin_pred_BAM12 <- NA[1:((4*365+1)*89*49)]
+bin_pred_BAM12[pred_BAM12>=1] <- 1
+bin_pred_BAM12[pred_BAM12<1] <- 0
 
-TS_GAM12 <- TS_calc_short(df[[12]]$aldis_abs_bin, bin_pred_GAM12)
+TS_BAM12 <- TS_calc_short(df[[12]]$aldis_abs_bin, bin_pred_BAM12)
 
-# GAM18
+# BAM18
 df[[18]]$yday <- as.POSIXlt(df[[18]]$time)$yday
-GAM18 <- gam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_18, bs = "cr"), data = df[[18]])
+BAM18 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
+               s(litota_abs_18, k = 12, bs = "cr") +
+               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+             data = df[[18]], discrete = TRUE, nthreads = 8)#, cluster = cl)
 
-pred_GAM18 <- predict(GAM18, df[[18]])
-bin_pred_GAM18 <- NA[1:((4*365+1)*89*49)]
-bin_pred_GAM18[pred_GAM18>=1] <- 1
-bin_pred_GAM18[pred_GAM18<1] <- 0
+pred_BAM18 <- predict(BAM18, df[[18]], cluster = cl)
+bin_pred_BAM18 <- NA[1:((4*365+1)*89*49)]
+bin_pred_BAM18[pred_BAM18>=1] <- 1
+bin_pred_BAM18[pred_BAM18<1] <- 0
 
-TS_GAM18 <- TS_calc_short(df[[18]]$aldis_abs_bin, bin_pred_GAM18)
+TS_BAM18 <- TS_calc_short(df[[18]]$aldis_abs_bin, bin_pred_BAM18)
 
-# GAM24
+# BAM24
 df[[24]]$yday <- as.POSIXlt(df[[24]]$time)$yday
-GAM24 <- gam(aldis_abs ~ s(height, k = 5) + s(yday, bs = "cc") + s(litota_abs_24, bs = "cr"), data = df[[24]])
+BAM24 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
+               s(litota_abs_24, k = 12, bs = "cr") +
+               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+             data = df[[24]], discrete = TRUE, nthreads = 8)#, cluster = cl)
 
-pred_GAM24 <- predict(GAM24, df[[24]])
-bin_pred_GAM24 <- NA[1:((4*365+1)*89*49)]
-bin_pred_GAM24[pred_GAM24>=1] <- 1
-bin_pred_GAM24[pred_GAM24<1] <- 0
+pred_BAM24 <- predict(BAM24, df[[24]], cluster = cl)
+bin_pred_BAM24 <- NA[1:((4*365+1)*89*49)]
+bin_pred_BAM24[pred_BAM24>=1] <- 1
+bin_pred_BAM24[pred_BAM24<1] <- 0
 
-TS_GAM24 <- TS_calc_short(df[[24]]$aldis_abs_bin, bin_pred_GAM24)
+TS_BAM24 <- TS_calc_short(df[[24]]$aldis_abs_bin, bin_pred_BAM24)
 
 # CSI in 3 height categories 0 500 1200 -----------------------------------
 
@@ -309,8 +316,8 @@ text_size <- 17
 
 CSI_df <- data.frame(
   expand.grid(leadtimes = leadtimes,
-              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day", "GAM +0 day")),
-  CSI = c(CSI, TS_pers, TS_pers2, TS_GAM06, TS_GAM12, TS_GAM18, TS_GAM24))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
+              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day", "BAM +0 day")),
+  CSI = c(CSI, TS_pers, TS_pers2, TS_BAM06, TS_BAM12, TS_BAM18, TS_BAM24))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
 
 CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
   geom_line(linewidth = lw, alpha = al) +
@@ -321,7 +328,7 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
                                 "+2 day" = colr[4],
                                 "persistence +0 day" = colr[1],
                                 "persistence +1 day" = "pink",
-                                "GAM +0 day" = "darkgreen")) +
+                                "BAM +0 day" = "darkgreen")) +
   scale_x_continuous(name = "Time of day (UTC)",
                      breaks = c(6, 12, 18, 24),
                      labels = ~ sprintf("%02d to %02d", .x - 6, .x),
