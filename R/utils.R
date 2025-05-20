@@ -1,5 +1,6 @@
-rm(list = ls())
+#rm(list = ls())
 
+source("C:/ecmwflightningproductevaluation/R/srtm.R")
 library("conflicted")
 library("arrow") # for read_parquet
 library("tidyverse") # for example for purr
@@ -309,46 +310,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   
   
   # SRTM load
-  if (file.exists(file.path(ptd, "srtm.rds"))) {
-    r <- readRDS(file.path(ptd, "srtm.rds"))
-    
-  } else {
-    countres <- c("DEU","CZE","AUT","HUN","SVK","SVN","HRV","ITA","LIE","CHE","BIH")
-    
-    # Manually for first country
-    mb <- raster::getData("GADM", country = "FRA", level = 0, path = file.path(ptd, "topo")) %>%
-      st_as_sf()
-    
-    getData("alt", country = "FRA", mask = TRUE, path = file.path(ptd, "topo"))
-    m <- raster(file.path(ptd, "topo", sprintf("%s_msk_alt.grd", "FRA")))
-    
-    # Merge all other countries to first manual country raster
-    for (i in countres) {
-      cat(i,"\n")
-      getData("alt", country = i, mask = TRUE, path = file.path(ptd, "topo"))
-      m <- raster::merge(m, raster(file.path(ptd, "topo", sprintf("%s_msk_alt.grd", i))))
-      
-      mb2 <- raster::getData("GADM", country = i, level = 0, path = file.path(ptd, "topo")) %>%
-        st_as_sf()
-      mb <- rbind(mb, mb2)
-    }
-    
-    # Crop to grid extent
-    e <- as(extent(8.05, 16.95, 45.05, 49.95), 'SpatialPolygons')
-    crs(e) <- "+proj=longlat +datum=WGS84 +no_defs"
-    r <- crop(m, e)
-    #mb <- crop(mb, e)
-    
-    r <- as.data.frame(r, xy = TRUE)
-    r <- na.omit(r)
-    
-    r$layer[r$layer<0] <- 0
-    #length(r[r$layer<0, "layer"])
-    
-    saveRDS(r, file.path(ptd, "srtm.rds"))
-    
-    rm(m, e, mb2)
-  }
+  r <- srtm_map(ptd)
   
   
   # Title of the legend
@@ -655,7 +617,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
                                     face = "bold", family = NULL),
                   nrow = 5, ncol = 3,
                   heights = plot_heights,
-                  widths = c(plot_width, 1, plot_width+0.19), legend = "none",
+                  widths = c(plot_width, 1, plot_width+0.19), legend = "none", # Make extra column instead of +019 because it makes plots different size
                   label.x = label_x_indent, label.y = label_y_indent,
                   hjust = 0, vjust = 0#, font.label = list(size = text_size)
                   ) #+
@@ -1295,7 +1257,7 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
     # collogi[predic]
     # collogi[predic & !excl]
     # collogi[!predic & !excl]
-    predic <- grepl("abs", collogi, fixed = TRUE) & !grepl("abs_bin", collogi, fixed = TRUE)
+    predic <- grepl("abs", collogi, fixed = TRUE) & !grepl("bin", collogi, fixed = TRUE)
     excl <- collogi %in% c("time", "year", "season", "month", "day", "hour")
     
     dat1 <- x %>%

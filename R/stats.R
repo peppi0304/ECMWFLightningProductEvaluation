@@ -1,4 +1,7 @@
 rm(list = ls())
+
+source("C:/ecmwflightningproductevaluation/R/srtm.R")
+source("C:/ecmwflightningproductevaluation/R/utils.R")
 library("ggplot2")
 library("scales")
 library("svglite")
@@ -81,6 +84,16 @@ TS_calc_short <- function(measurement, forecast, logi = TRUE) {
 }
 
 
+timer <- function(funk) {
+  start.time <- Sys.time()
+  
+  funk
+  
+  end.time <- Sys.time()
+  time_save <- end.time - start.time
+  return(time_save)
+}
+
 # Init --------------------------------------------------------------------
 
 
@@ -151,103 +164,409 @@ if (detectCores()>1) { ## no point otherwise
 # BAM06
 df[[6]]$yday <- as.POSIXlt(df[[6]]$time)$yday
 
-#BAM06 <- bam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") +
-#               s(litota_abs_06, k = 12, bs = "cr") +
-#               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-#             data = df[[6]], discrete = TRUE, cluster = cl)
+# bam
+#, discrete = TRUE, nthreads = 8
+# 3.9 seconds
+# 2.3 seconds prediction
 
-start.time <- Sys.time()
+#, cluster = cl
+# 13 seconds
+# 7.8 seconds prediction
+# 8.5 seconds with no cluster prediction
 
+# gam
+# 40 seconds
+# 34 seconds prediction
+
+timer(
 BAM06 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
                s(litota_abs_06, k = 12, bs = "cr") +
                s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-             data = df[[6]], discrete = TRUE, nthreads = 8) # , nthreads = 8)#method="fREML", cluster = cl)
-
-end.time <- Sys.time()
-time_save <- end.time - start.time
-time_save
-
-start.time <- Sys.time()
-
-BAM06_false <- bam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") +
-               s(litota_abs_06, k = 12, bs = "cr") +
-               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-             data = df[[6]], cluster = cl)
-
-end.time <- Sys.time()
-time_save <- end.time - start.time
-time_save
+             data = df[[6]], cluster = cl) # , nthreads = 8)#method="fREML", cluster = cl)
+)
 
 
-pred_BAM06 <- predict(BAM06, df[[6]], cluster = cl)
+#start.time <- Sys.time()
+
+#BAM06_false <- bam(aldis_abs ~ s(height, k = 5) + s(yday, k = 12, bs = "cc") +
+#               s(litota_abs_06, k = 12, bs = "cr") +
+#               s(longitude, bs = "cr") + s(latitude, bs = "cr"),
+#             data = df[[6]], cluster = cl)
+
+#end.time <- Sys.time()
+#time_save <- end.time - start.time
+#time_save
+
+timer(
+pred_BAM06 <- predict(BAM06, df[[6]])
+)
 bin_pred_BAM06 <- NA[1:((4*365+1)*89*49)]
 bin_pred_BAM06[pred_BAM06>=1] <- 1
 bin_pred_BAM06[pred_BAM06<1] <- 0
+df[[6]]$BAM06_bin <- bin_pred_BAM06
 
-pred_BAM06_false <- predict(BAM06_false, df[[6]], cluster = cl)
-bin_pred_BAM06_false <- NA[1:((4*365+1)*89*49)]
-bin_pred_BAM06_false[pred_BAM06_false>=1] <- 1
-bin_pred_BAM06_false[pred_BAM06_false<1] <- 0
+#pred_BAM06_false <- predict(BAM06_false, df[[6]], cluster = cl)
+#bin_pred_BAM06_false <- NA[1:((4*365+1)*89*49)]
+#bin_pred_BAM06_false[pred_BAM06_false>=1] <- 1
+#bin_pred_BAM06_false[pred_BAM06_false<1] <- 0
 
-sum(pred_BAM06-pred_BAM06_false)
-sum(abs(pred_BAM06-pred_BAM06_false))
+#sum(pred_BAM06-pred_BAM06_false)
+#sum(abs(pred_BAM06-pred_BAM06_false))
 #sum(pred_BAM06)
 #sum(pred_BAM06_false)
-max(pred_BAM06-pred_BAM06_false)
-which.max(pred_BAM06-pred_BAM06_false)
-pred_BAM06[2526248]
-pred_BAM06_false[2526248]
+#max(pred_BAM06-pred_BAM06_false)
+#which.max(pred_BAM06-pred_BAM06_false)
+#pred_BAM06[2526248]
+#pred_BAM06_false[2526248]
 
-sum(bin_pred_BAM06-bin_pred_BAM06_false)
+#sum(bin_pred_BAM06-bin_pred_BAM06_false)
 #max(bin_pred_BAM06-bin_pred_BAM06_false)
 #which.max(bin_pred_BAM06-bin_pred_BAM06_false)
 #bin_pred_BAM06[1]
 #bin_pred_BAM06_false[1]
 
 TS_BAM06 <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_BAM06)
-TS_BAM06_false <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_BAM06_false)
+#TS_BAM06_false <- TS_calc_short(df[[6]]$aldis_abs_bin, bin_pred_BAM06_false)
 
 # BAM12
 df[[12]]$yday <- as.POSIXlt(df[[12]]$time)$yday
+timer(
 BAM12 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
                s(litota_abs_12, k = 12, bs = "cr") +
                s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-             data = df[[12]], discrete = TRUE, nthreads = 8)#, cluster = cl)
+             data = df[[12]], cluster = cl)#, cluster = cl)
+)
 
-pred_BAM12 <- predict(BAM12, df[[12]], cluster = cl)
+pred_BAM12 <- predict(BAM12, df[[12]])
 bin_pred_BAM12 <- NA[1:((4*365+1)*89*49)]
 bin_pred_BAM12[pred_BAM12>=1] <- 1
 bin_pred_BAM12[pred_BAM12<1] <- 0
+df[[12]]$BAM12_bin <- bin_pred_BAM12
 
 TS_BAM12 <- TS_calc_short(df[[12]]$aldis_abs_bin, bin_pred_BAM12)
 
 # BAM18
 df[[18]]$yday <- as.POSIXlt(df[[18]]$time)$yday
+timer(
 BAM18 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
                s(litota_abs_18, k = 12, bs = "cr") +
                s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-             data = df[[18]], discrete = TRUE, nthreads = 8)#, cluster = cl)
+             data = df[[18]], cluster = cl)#, cluster = cl)
+)
 
-pred_BAM18 <- predict(BAM18, df[[18]], cluster = cl)
+pred_BAM18 <- predict(BAM18, df[[18]])
 bin_pred_BAM18 <- NA[1:((4*365+1)*89*49)]
 bin_pred_BAM18[pred_BAM18>=1] <- 1
 bin_pred_BAM18[pred_BAM18<1] <- 0
+df[[18]]$BAM18_bin <- bin_pred_BAM18
 
 TS_BAM18 <- TS_calc_short(df[[18]]$aldis_abs_bin, bin_pred_BAM18)
 
 # BAM24
 df[[24]]$yday <- as.POSIXlt(df[[24]]$time)$yday
+timer(
 BAM24 <- bam(aldis_abs ~ s(height, k = 5, bs = "cr") + s(yday, k = 12, bs = "cc") +
                s(litota_abs_24, k = 12, bs = "cr") +
                s(longitude, bs = "cr") + s(latitude, bs = "cr"),
-             data = df[[24]], discrete = TRUE, nthreads = 8)#, cluster = cl)
+             data = df[[24]], cluster = cl)#, cluster = cl)
+)
 
-pred_BAM24 <- predict(BAM24, df[[24]], cluster = cl)
+pred_BAM24 <- predict(BAM24, df[[24]])
 bin_pred_BAM24 <- NA[1:((4*365+1)*89*49)]
 bin_pred_BAM24[pred_BAM24>=1] <- 1
 bin_pred_BAM24[pred_BAM24<1] <- 0
+df[[24]]$BAM24_bin <- bin_pred_BAM24
 
 TS_BAM24 <- TS_calc_short(df[[24]]$aldis_abs_bin, bin_pred_BAM24)
+
+gc()
+
+# binomial model
+
+# with cluster = cl
+# 1.05 mins
+
+#gam()
+
+#glm()
+
+timer(
+Bino06 <- glm(aldis_abs_bin ~ height + yday +
+               litota_abs_bin_06 + longitude + latitude,
+             data = df[[6]], family = binomial)#, cluster = cl)
+)
+timer(
+pred_Bino06 <- predict(Bino06, df[[6]])
+)
+summary(pred_Bino06) # Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+#-9.1363 -7.0050 -6.1704 -5.9715 -4.7934 -0.2853 
+df[[6]]$pred_Bino06_bin <- pred_Bino06
+df[[6]]$pred_Bino06_bin[df[[6]]$pred_Bino06_bin<0] <- 0
+timer(
+  Bino12 <- glm(aldis_abs_bin ~ height + yday +
+                  litota_abs_bin_06 + longitude + latitude,
+                data = df[[12]], family = binomial)#, cluster = cl)
+)
+
+pred_Bino12 <- predict(Bino12, df[[12]])
+df[[12]]$pred_Bino12 <- pred_Bino12
+
+timer(
+  Bino18 <- glm(aldis_abs_bin ~ height + yday +
+                  litota_abs_bin_06 + longitude + latitude,
+                data = df[[18]], family = binomial)#, cluster = cl)
+)
+
+pred_Bino18 <- predict(Bino18, df[[18]])
+df[[18]]$pred_Bino18 <- pred_Bino18
+
+timer(
+  Bino24 <- glm(aldis_abs_bin ~ height + yday +
+                  litota_abs_bin_06 + longitude + latitude,
+                data = df[[24]], family = binomial)#, cluster = cl)
+)
+
+pred_Bino24 <- predict(Bino24, df[[24]])
+df[[24]]$pred_Bino24 <- pred_Bino24
+
+
+# Binary plot maps with models --------------------------------------------
+
+# Aggregate ALDIS and ECMWF
+summariser <- function(x) {
+  collogi <- colnames(x)[-which(colnames(x)=="longitude" | colnames(x)=="latitude")]
+  # collogi[excl]
+  # collogi[predic]
+  # collogi[predic & !excl]
+  # collogi[!predic & !excl]
+  predic1 <- grepl("abs", collogi, fixed = TRUE) | grepl("bin", collogi, fixed = TRUE)
+  #predic2 <- grepl("abs", collogi, fixed = TRUE) & !grepl("bin", collogi, fixed = TRUE)
+  excl <- collogi %in% c("time", "year", "season", "month", "day", "hour", "longitude", "latitude")
+  
+  dat1 <- x %>%
+    group_by(longitude, latitude) %>%
+    summarise_if(.predicate =  predic1 & !excl, .funs = sum)
+  
+  dat2 <- x %>%
+    group_by(longitude, latitude) %>%
+    summarise_if(.predicate =  !predic1 & !excl, .funs = sum)
+  
+  dat <- inner_join(dat1, dat2, by = c("longitude", "latitude"))
+  dat <- dat[, c("longitude", "latitude", collogi[!excl])]
+  dat <- arrange(dat, longitude, latitude)
+  rm(dat1, dat2)
+  return(dat)
+}
+
+dat <- list()
+
+for (i in leadtimes) {
+  # dat[[6]] <- summariser(df[[6]])
+  dat[[i]] <- summariser(df[[i]])
+}
+
+# SRTM load
+r <- srtm_map(ptd)
+
+
+set_relief <- list(
+  geom_shadow(data = r,
+              aes(x = x, y = y, z = layer), sun.angle = 60, alpha = 0.3, range = c(0, 1))
+)
+
+for (i in leadtimes) {
+  #i <- 6
+# x <- dat[[6]]
+x <- dat[[i]]
+
+# Read in polygon shape of countries for better orientation
+eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR",
+                "CNTR_RG_01M_2020_4326-polygon.shp")
+eu <- st_read(eu, quiet = TRUE)
+eu <- st_geometry(eu)
+sf_use_s2(FALSE)
+#st_crs(eu) <- 4326
+
+
+# Title of the legend
+legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
+
+# Several settings for the plots
+#sep <- 0 # Thickness of gridline #0.03 #.03
+rnd_sum <- 0
+text_size <- 17 #15 17
+color_bg <- "#FFFFFF" #"transparent" # #  "#FFFFFF" # "gray50"
+#color_grid <- NA # Gridline color #"gray50" # The lower the number the darker
+color_border <- "black"#"gray70"
+color_border_diff <- "gray30"
+color_na_value <- "orange"
+color_grid_breaks <- "gray30"
+color_grid_breaks_diff <- "gray70"
+height_legend <- 15/(length(6)-1)*7 # original used to be just 15 but then changed quants to just length 7 instead of 8
+width_border <- .5
+plot_margin_top <- 2
+plot_margin_right <- 4.5
+raster_hjust = 1/2 # d_long <- 0.05
+raster_vjust = 1/2 # d_lat <- -0.05
+#set_axis_title <- 0.77
+set_delta_x <- +0.9
+set_delta_y <- +.05
+set_yy <- c(49.75, 50.3) + set_delta_y
+set_sum_xxyy <- c(15.7, 15.7, set_yy) # xmin, xmax, ymin, ymax
+set_sum_unit <- quote("day"^-1)
+set_leadtime_xxyy1 <- c(10.3 + set_delta_x, 11.3 + set_delta_x, set_yy)
+set_leadtime_xxyy1_diff <- c(10.6 + set_delta_x, 11.6 + set_delta_x, set_yy)
+scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
+scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
+scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
+scale_limits_y <- c(min(x$latitude) - .05 - 10^-12, max(x$latitude) + .05 + 10^-12) # - 10^-12
+
+eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
+                    ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
+
+
+#col <- c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5])
+
+col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
+col <- col[c(5:1, 7, 9)] # technically here would only need col[c(5:1, 7)] when quants is 7 long
+
+breaks <- c(0, quantile(c(x$aldis_abs_bin, x[[sprintf("litota_abs_bin_%02d", i)]],
+                          x[[sprintf("BAM%02d_bin", i)]]), probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5))
+
+# Presets for plots
+
+
+set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
+                                palette = function(x) col, name = "",
+                                breaks = breaks[-c(1,length(breaks))],
+                                limits = c(breaks[1], breaks[length(breaks)]),
+                                show.limits = TRUE, guide = "colorsteps",
+                                # labels function gets called two times because of show.limits = TRUE
+                                labels = ~.x,# ~ lab(.x, quants, breaks),
+                                na.value = color_na_value),
+                   geom_sf(data = eu, fill = NA, color = color_border,
+                           linewidth = width_border))
+
+set_scale <- list(scale_x_continuous(labels = ~ format(round(.x, 1)),
+                                     name = "",
+                                     breaks = scale_breaks_x,
+                                     limits = scale_limits_x, expand = c(0, 0)),
+                  scale_y_continuous(labels = ~ format(round(.x, 1)),
+                                     name = "",
+                                     breaks = scale_breaks_y,
+                                     limits = scale_limits_y, expand = c(0, 0)))
+
+set <- list(theme(legend.position = "right",
+                  plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+                  text = element_text(size = text_size, color = "black"),
+                  panel.background = element_rect(fill = "transparent",
+                                                  color = NA_character_),
+                  panel.ontop = TRUE,
+                  
+                  panel.grid.major = element_line(color = color_grid_breaks),
+                  panel.border = element_rect(colour = color_grid_breaks,
+                                              fill = NA, linewidth = 0.5),
+                  #panel.border = element_rect(fill = "transparent",
+                  #                            colour = NA_character_),
+                  
+                  panel.grid.minor = element_blank(), # get rid of minor grid
+                  axis.text = element_text(color = "black"),
+                  #axis.title.x = element_text(hjust = set_axis_title)
+                  plot.background = element_rect(fill = "transparent",
+                                                 colour = NA_character_), # necessary to avoid drawing plot outline
+                  legend.background = element_rect(fill = "transparent",
+                                                   colour = NA_character_),
+                  legend.box.background = element_rect(fill = "transparent",
+                                                       colour = NA_character_)
+))
+
+
+
+# plots
+A <- ggplot(data = x) +
+  geom_raster(aes(x = longitude, y = latitude, fill = aldis_abs_bin),
+              hjust = raster_hjust, vjust = raster_vjust) +
+  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+  set_relief +
+  #geom_shadow(data = r,
+  #            aes(x = x, y = y, z = layer), sun.angle = 60, alpha = 0.3, range = c(0, 1)) +
+  set_bin_sf +
+  set +
+  set_scale# +
+  #set_sum_plots_A
+
+#A
+# 
+E <- ggplot(data = x) +
+  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("litota_abs_bin_%02d", i)]]),
+              hjust = raster_hjust, vjust = raster_vjust) +
+  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+  set_relief +
+  set_bin_sf +
+  set +
+  set_scale
+
+G <- ggplot(data = x) +
+  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("BAM%02d_bin", i)]]),
+              hjust = raster_hjust, vjust = raster_vjust) +
+  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+  set_relief +
+  set_bin_sf +
+  set +
+  list(
+    scale_x_continuous(labels = ~ format(round(.x, 1)),
+                       name = "Longitude (°E)",
+                       breaks = scale_breaks_x,
+                       limits = scale_limits_x, expand = c(0, 0)),
+    scale_y_continuous(labels = ~ format(round(.x, 1)),
+                       name = "Latitude (°N)",
+                       breaks = scale_breaks_y,
+                       limits = scale_limits_y, expand = c(0, 0))
+  )
+
+empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+
+
+leg <- as_ggplot(get_legend(A))
+leg <- ggarrange(empty_plot, leg,
+                 nrow = 1, ncol = 2,
+                 widths = c(0.15, 1))
+
+
+plot_heights <- c(0.080, 1, 1)
+plot_width <- 7#3.7 #4.9 3.4
+label_x_indent <- c(rep(c(0,0,0),3)) #0.11 0.035 0.022
+label_y_indent <- 1.02
+
+AE <- ggarrange(empty_plot, empty_plot, empty_plot, empty_plot,
+                A, leg, E, empty_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
+                G, empty_plot, empty_plot, empty_plot,
+                labels = c("", "", "", "",
+                           "ALDIS", "", "ECMWF +0 day", "",
+                           "GAM +0 day", "", "", ""),
+                font.label = list(size = text_size, color = "black",
+                                  face = "bold", family = NULL),
+                nrow = 3, ncol = 4,
+                heights = plot_heights,
+                widths = c(plot_width, 1, plot_width, 0.2), legend = "none",
+                label.x = label_x_indent, label.y = label_y_indent,
+                hjust = 0, vjust = 0#, font.label = list(size = text_size)
+) #+
+#theme(plot.margin = margin(0,0,0,0, "mm"))
+
+
+# Add title to figure
+AE <- annotate_figure(AE, top = text_grob("Binary sum of lightning of", color = "black",
+                                          face = "bold", size = text_size))
+
+
+# Save the plot
+save_stat(AE, file.path(ptp, sprintf("Bin_A_E_G_2019_2022_%02dh_to_%02dh.svg", i-6, i)), width = 12, height = 9.5, bg = color_bg)
+
+}
+
+
+
 
 # CSI in 3 height categories 0 500 1200 -----------------------------------
 
@@ -358,7 +677,7 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
 
 #CSI_plot
 
-save_stat(CSI_plot, file.path(ptp, "TS.svg"), width = 7)
+save_stat(CSI_plot, file.path(ptp, "TS_gam.svg"), width = 7)
 
 
 
@@ -943,7 +1262,8 @@ h2$layer[is.na(h2$layer)] <- 0
 h2$layer[h2$layer<0] <- 0
 
 
-r <- readRDS(file.path(ptd, "srtm2.rds"))
+# SRTM load
+r <- srtm_data(ptd)
 
 
 

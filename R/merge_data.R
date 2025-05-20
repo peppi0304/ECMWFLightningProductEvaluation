@@ -167,12 +167,12 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
     
     # Add binary lightning data with at least one lightning per grid cell and time
     dftri <- dftri %>%
-      mutate(litota_abs_bin = case_when(litota_abs >= 1 ~ 1L,
+      mutate(litota_bin = case_when(litota_abs >= 1 ~ 1L,
                                         litota_abs < 1 ~ 0L))
     
     colnames(dftri)[which(colnames(dftri)=="litota")] <- sprintf("litota_%02d", tri)
     colnames(dftri)[which(colnames(dftri)=="litota_abs")] <- sprintf("litota_abs_%02d", tri)
-    colnames(dftri)[which(colnames(dftri)=="litota_abs_bin")] <- sprintf("litota_abs_bin_%02d", tri)
+    colnames(dftri)[which(colnames(dftri)=="litota_bin")] <- sprintf("litota_bin_%02d", tri)
     
 
     rm(df)
@@ -190,7 +190,7 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
 
   # Add binary lightning data with at least one lightning per grid cell and time
   E_A <- E_A %>%
-    mutate(aldis_abs_bin = case_when(aldis_abs >= 1 ~ 1L,
+    mutate(aldis_bin = case_when(aldis_abs >= 1 ~ 1L,
                                      aldis_abs < 1 ~ 0L))
   
   conv <- 100
@@ -237,16 +237,16 @@ for (leadtime in seq(6, 24, 6)) { #seq(6, 72, 6)
   E_A <- E_A[ ,c("time", "longitude", "latitude",
                  "aldis",
                  "aldis_abs",
-                 "aldis_abs_bin",
+                 "aldis_bin",
                  sprintf("litota_%02d", triplet[1]),
                  sprintf("litota_abs_%02d", triplet[1]),
-                 sprintf("litota_abs_bin_%02d", triplet[1]),
+                 sprintf("litota_bin_%02d", triplet[1]),
                  sprintf("litota_%02d", triplet[2]),
                  sprintf("litota_abs_%02d", triplet[2]),
-                 sprintf("litota_abs_bin_%02d", triplet[2]),
+                 sprintf("litota_bin_%02d", triplet[2]),
                  sprintf("litota_%02d", triplet[3]),
                  sprintf("litota_abs_%02d", triplet[3]),
-                 sprintf("litota_abs_bin_%02d", triplet[3]),
+                 sprintf("litota_bin_%02d", triplet[3]),
                  "year", "season", "month", "day", "hour", "area", "height")
               ]
   
