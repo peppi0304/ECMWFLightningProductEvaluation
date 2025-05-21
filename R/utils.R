@@ -1257,16 +1257,16 @@ aggregate_data <- function(ptd, ptp, leadtime, year, title,
     # collogi[predic]
     # collogi[predic & !excl]
     # collogi[!predic & !excl]
-    predic <- grepl("abs", collogi, fixed = TRUE) & !grepl("bin", collogi, fixed = TRUE)
+    predic_abs <- grepl("abs", collogi, fixed = TRUE) & !grepl("bin", collogi, fixed = TRUE)
     excl <- collogi %in% c("time", "year", "season", "month", "day", "hour")
     
     dat1 <- x %>%
       group_by(longitude, latitude) %>%
-      summarise_if(.predicate =  predic & !excl, .funs = sum)
+      summarise_if(.predicate =  predic_abs & !excl, .funs = sum)
     
     dat2 <- x %>%
       group_by(longitude, latitude) %>%
-      summarise_if(.predicate =  !predic & !excl, .funs = mean)
+      summarise_if(.predicate =  !predic_abs & !excl, .funs = mean)
     
     dat <- inner_join(dat1, dat2, by = c("longitude", "latitude"))
     dat <- dat[, c("longitude", "latitude", collogi[!excl])]
