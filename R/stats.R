@@ -68,7 +68,7 @@ CSI_calc <- function(df, logi) {
 
 
 
-TS_calc_short <- function(measurement, forecast, logi = TRUE) {
+TS_calc <- function(measurement, forecast, logi = TRUE) {
   
   # yes observed, yes forecasted
   a <- sum((measurement[logi]==1 & forecast[logi]==1))
@@ -88,11 +88,11 @@ timer <- function(funk) {
   start.time <- Sys.time()
   
   funk
+  #sqoute(funk)
   
   end.time <- Sys.time()
   time_save <- end.time - start.time
-  #cat(time_save, "/n")
-  #paste(time_save)
+  
   return(time_save)
 }
 
@@ -133,10 +133,10 @@ df[[18]]$aldis_bin_pers <- c(rep(0, 89*49), df[[18]]$aldis_bin[-c(indexa:indexb)
 df[[24]]$aldis_bin_pers <- c(rep(0, 89*49), df[[24]]$aldis_bin[-c(indexa:indexb)])
 
 TS_pers <- c(
-  TS_calc_short(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers),
-  TS_calc_short(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers),
-  TS_calc_short(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers),
-  TS_calc_short(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers)
+  TS_calc(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers),
+  TS_calc(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers),
+  TS_calc(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers),
+  TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers)
 )
 
 # persistence 2
@@ -146,21 +146,21 @@ df[[18]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[18]]$aldis_bin[-c((indexa-89*
 df[[24]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[24]]$aldis_bin[-c((indexa-89*49):indexb)])
 
 TS_pers2 <- c(
-  TS_calc_short(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers2),
-  TS_calc_short(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers2),
-  TS_calc_short(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers2),
-  TS_calc_short(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers2)
+  TS_calc(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers2),
+  TS_calc(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers2),
+  TS_calc(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers2),
+  TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers2)
 )
 
 
 # simple GAM
 
-require(parallel)  
-nc <- 8   ## cluster size, set for example portability
-if (detectCores()>1) { ## no point otherwise
-  cl <- makeCluster(nc) 
-  ## could also use makeForkCluster, but read warnings first!
-} else cl <- NULL
+
+library("parallel")
+nc <- detectCores()/2
+nc <- 8
+cl <- makeCluster(nc)
+
 
 # GAM
 
@@ -169,7 +169,7 @@ if (detectCores()>1) { ## no point otherwise
 # 3.9 seconds
 # 2.3 seconds prediction
 
-#, cluster = cl
+#, cluster = cl nc <- 8
 # 13 seconds
 # 7.8 seconds prediction
 # 8.5 seconds with no cluster prediction
@@ -185,31 +185,33 @@ if (detectCores()>1) { ## no point otherwise
 # with cluster = cl
 # 1.05 mins
 
+for (i in leadtimes) {
+  # i <- 6
+  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
+}
+
+lenge <- length(df[[i]]$aldis_bin)
 BAM <- list()
-pred_BAM <- list()
 
 for (i in leadtimes) {
   # i <- 6
-  
-  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
-  
+  pred_BAM <- list()
   #formel <- as.formula(sprintf("aldis_abs ~ s(height, k = 5, bs = 'cr') + s(yday, k = 12, bs = 'cc') +
   #             s(litota_abs_%02d, k = 12, bs = 'cr') +
   #             s(longitude, bs = 'cr') + s(latitude, bs = 'cr')", i))
   
-  formel <- as.formula(sprintf("aldis_bin ~ s(height, k = 5, bs = 'cr') + s(yday, k = 12, bs = 'cc') +
-               litota_bin_%02d +
-               s(longitude, bs = 'cr') + s(latitude, bs = 'cr')", i))
-  
+  formel <- as.formula(sprintf("aldis_bin ~ s(height, k = 5, bs = 'cr') +
+  s(yday, k = 12, bs = 'cc') + litota_bin_%02d + s(longitude, bs = 'cr') +
+                               s(latitude, bs = 'cr')", i))
+  print(formel)
   
   t <- timer(
-    BAM[[i]] <- bam(formel,
-                 data = df[[i]], cluster = cl) # , nthreads = 8)#method="fREML", cluster = cl)
+    BAM[[i]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial) # , nthreads = 8)#method="fREML", cluster = cl)
   )
   print(t)
   
   t <- timer(
-    pred_BAM[[i]] <- predict(BAM[[i]]) # , df[[6]]
+    pred_BAM[[i]] <- predict(BAM[[i]], type = "response")#, type = "response") # , df[[6]] type = "response"
   )
   print(t)
   
@@ -217,12 +219,143 @@ for (i in leadtimes) {
   #bin_pred_BAMxx[pred_BAM[[i]]>=1] <- 1
   #bin_pred_BAMxx[pred_BAM[[i]]<1] <- 0
   
-  df[[i]][[sprintf("pred_BAM%02d_bin", i)]] <- pred_BAM[[i]] #bin_pred_BAMxx
+  df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]] <- pred_BAM[[i]] #bin_pred_BAMxx
+  
+  rm(pred_BAM)
+  gc()
   
 }
 
-rm(BAM, pred_BAM)
 gc()
+
+
+
+for (i in leadtimes) {
+  
+  #i <- 6
+  #sum(df[[i]]$aldis_bin)
+  
+  a <- quantile(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]],
+                (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                names = FALSE, type = 5)
+  
+  #sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]>a)
+  df[[i]][[sprintf("pred_BAM%02d_bin", i)]] <- NA#[1:lenge]
+  df[[i]][[sprintf("pred_BAM%02d_bin", i)]][df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]>a] <- 1
+  df[[i]][[sprintf("pred_BAM%02d_bin", i)]][df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]<=a] <- 0
+  
+  
+  cat("",sum(df[[i]]$aldis_bin), "\n", sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]), "\n")
+  #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]])))
+  
+  if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]))>10) {
+    stop(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i))}
+  
+}
+
+
+#which(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]==a)
+
+
+
+gc()
+
+#summary(df[[18]]$litota_bin_18)
+
+for (i in leadtimes) {
+  i <- 18
+  #plot(BAM[[i]])
+  plot.gam(BAM[[i]], all.terms = TRUE)
+}
+  
+for (i in leadtimes) {
+  print(summary(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]))
+}
+
+# no type
+#       Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-4.887e-03  5.159e-05  3.264e-03  7.635e-03  8.553e-03  2.328e-01 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0066927  0.0005487  0.0043843  0.0095823  0.0107408  0.1684540 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0146403  0.0005417  0.0111173  0.0336672  0.0412090  0.3464390 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0113655  0.0003583  0.0075318  0.0215283  0.0301833  0.3800044 
+
+
+# type = response
+#       Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-4.887e-03  5.159e-05  3.264e-03  7.635e-03  8.553e-03  2.328e-01 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0066927  0.0005487  0.0043843  0.0095823  0.0107408  0.1684540 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0146403  0.0005417  0.0111173  0.0336672  0.0412090  0.3464390 
+#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
+#-0.0113655  0.0003583  0.0075318  0.0215283  0.0301833  0.3800044 
+
+
+
+#sum(df[[24]][[sprintf("pred_BAM%02d_num_bin", 24)]]<0)/6371421
+#[1] 0.234559
+
+library("Metrics") # rmse auc
+library("DescTools") # brier score
+
+
+BAMstats <- data.frame()
+for (i in leadtimes) { # [2:length(leadtimes)]
+  BAMstats <- rbind(BAMstats, data.frame(
+    TS = TS_calc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_bin", i)]]),
+    MEAN = mean(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]),
+    RMSE = rmse(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]), 
+    AUC = auc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]), 
+    BS = BrierScore(BAM[[i]])))
+}
+row.names(BAMstats) <- leadtimes
+#BAMstats <- round(BAMstats, 3)
+gc()
+
+#> BAMstats
+#rmse   auc    bs
+#6  0.084 0.871 0.007
+#12 0.094 0.865 0.009
+#18 0.166 0.888 0.027
+#24 0.137 0.873 0.019
+
+
+#library("gamclass") # CVgam
+
+#gamcv <- list()
+
+#for (i in leadtimes) {
+#  t <- timer(
+#    gamcv[[i]] <- CVgam(formel, df[[i]], nfold = 5)
+#  )
+#  print(t) # 2.9 mins with nfold = 5
+  
+#}
+
+
+#rm(BAM, pred_BAM)
+gc()
+
+#for (i in leadtimes) {
+#  cat(i, gamcv[[i]]$cvscale, gamcv[[i]]$scale.gam, "\n",
+#      summary(gamcv[[i]]$fitted), "\n")
+#  
+#}
+
+
+#6 0.006966484 0.0069664 
+#-0.004989948 5.262752e-05 0.00326403 0.00763464 0.008557166 0.2334395 
+#12 0.008855168 0.008855072 
+#-0.006795573 0.0005476833 0.004382784 0.009582311 0.01074156 0.1690282 
+#18 0.02739652 0.02739621 
+#-0.01483049 0.0005374376 0.01111563 0.03366696 0.04121671 0.3470096 
+#24 0.01861003 0.01860978 
+#-0.01180505 0.0003570108 0.007540363 0.02152851 0.03019908 0.3808091 
+
+
 
 
 
@@ -234,8 +367,14 @@ gc()
 
 # Make a simple GLM model
 # empty lists for model and prediction to calculate iterative
+
+
+
+library("boot")
+
 GLM <- list()
 pred_GLM <- list()
+glmcv <- list()
 
 for (i in leadtimes) {
   # i <- 6
@@ -248,30 +387,116 @@ for (i in leadtimes) {
   
   formel <- as.formula(sprintf("aldis_bin ~ height + ydaysin + ydaycos + ydaysin2 + ydaycos2 +
                       litota_bin_%02d + longitude + latitude", i))
+  print(formel)
   
   t <- timer(
     GLM[[i]] <- glm(formel, data = df[[i]], family = binomial)
   )
-  print(t)
+  print(t) # 24 seconds
   t <- timer(
     pred_GLM[[i]] <- predict(GLM[[i]], type = "response")
   )
-  print(t)
+  print(t) # 0 seconds
   #pred_GLM06[pred_GLM06<0] <- 0
-  df[[i]][[sprintf("pred_GLM%02d_bin", i)]] <- pred_GLM[[i]]
+  df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]] <- pred_GLM[[i]]
+  
+  t <- timer(
+  glmcv[[i]] <- cv.glm(df[[i]], GLM[[i]], K = 10)
+  )
+  print(t) # 3.7 mins K = 10
+  
+  rm(pred_GLM)
+  gc()
+}
+
+#rm(GLM, pred_GLM)
+gc()
+
+
+
+for (i in leadtimes) {
+  
+  #i <- 6
+  #sum(df[[i]]$aldis_bin)
+  
+  a <- quantile(df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]],
+                (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                names = FALSE, type = 5)
+  
+  #sum(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]>a)
+  df[[i]][[sprintf("pred_GLM%02d_bin", i)]] <- NA#[1:lenge]
+  df[[i]][[sprintf("pred_GLM%02d_bin", i)]][df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]]>a] <- 1
+  df[[i]][[sprintf("pred_GLM%02d_bin", i)]][df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]]<=a] <- 0
+  
+  
+  cat("",sum(df[[i]]$aldis_bin), "\n", sum(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]), "\n")
+  #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_GLM%02d_bin", i)]])))
+  
+  if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]))>10) {
+    stop(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i))}
   
 }
 
-rm(GLM, pred_GLM)
+
+
+GLMstats <- data.frame()
+for (i in leadtimes) { # [2:length(leadtimes)]
+  GLMstats <- rbind(GLMstats, data.frame(
+    TS = TS_calc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_GLM%02d_bin", i)]]),
+    MEAN = mean(df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]]),
+    RMSE = rmse(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]]), 
+    AUC = auc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_GLM%02d_num_bin", i)]]), 
+    BS = BrierScore(GLM[[i]])))
+}
+row.names(GLMstats) <- leadtimes
+#GLMstats <- round(GLMstats, 3)
 gc()
 
-#library("boot")
+#> GLMstats
+#rmse   auc    bs
+#1 0.084 0.865 0.007
+#2 0.094 0.859 0.009
+#3 0.166 0.885 0.028
+#4 0.137 0.871 0.019
 
-#cv.glm(df[[6]], GLM[[6]], K = 10) # K = 5
 
-#cv.gam()
+for (i in leadtimes) {
+  print(summary(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]))
+}
+
+
+
+
+for (i in leadtimes) {
+  cat(i, glmcv[[i]]$delta, "\n")
+}
+
+#[1] 0.007014694 0.007014684
+#[1] 0.008893848 0.008893842
+#[1] 0.02751487 0.02751485
+#[1] 0.01868196 0.01868196
+
+#glmcv <- cv.glm(df[[18]], GLM[[18]], K = 10) # K = 5
+
+# für 24
+# glmcv
+#$call
+#cv.glm(data = df[[24]], glmfit = GLM[[24]], K = 10)
+
+#$K
+#[1] 10
+
+#$delta
+#[1] 0.01868203 0.01868202
+
+
+
+
+#gamcv <- cv.gam()
 
 #GLM[[6]]
+
+
 
 
 # Binary plot maps with models --------------------------------------------
@@ -387,7 +612,7 @@ show_col(col)
 
 breaks <- c(0, 10^-6, quantile(c(x$aldis_bin),
                                  #x[[sprintf("litota_bin_%02d", i)]],
-                                 #x[[sprintf("pred_BAM%02d_bin", i)]]),
+                                 #x[[sprintf("pred_BAM%02d_num_bin", i)]]),
                           probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5))
 
 breaks <- c(breaks, breaks[length(breaks)] + breaks[length(breaks)]-breaks[length(breaks)-1])
@@ -397,12 +622,12 @@ breaks <- breaks/timesteps
 
 
 set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
-                                palette = function(x) col, name = "",
+                                palette = function(x) col, name = "%",
                                 breaks = breaks[-c(1,length(breaks))],
                                 limits = c(breaks[1], breaks[length(breaks)]),
                                 show.limits = TRUE, guide = "colorsteps",
                                 # labels function gets called two times because of show.limits = TRUE
-                                labels = ~round(.x, 3),# ~ lab(.x, quants, breaks),
+                                labels = ~round(.x*100, 1),# ~ lab(.x, quants, breaks),
                                 na.value = color_na_value),
                    geom_sf(data = eu, fill = NA, color = color_border,
                            linewidth = width_border))
@@ -467,7 +692,7 @@ E <- ggplot(data = x) +
   set_scale
 
 G <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_BAM%02d_bin", i)]]/timesteps),
+  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_BAM%02d_num_bin", i)]]/timesteps),
               hjust = raster_hjust, vjust = raster_vjust) +
   #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
   set_relief +
@@ -484,8 +709,8 @@ G <- ggplot(data = x) +
                        limits = scale_limits_y, expand = c(0, 0))
   )
 
-GLM <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_GLM%02d_bin", i)]]/timesteps),
+GL <- ggplot(data = x) +
+  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_GLM%02d_num_bin", i)]]/timesteps),
               hjust = raster_hjust, vjust = raster_vjust) +
   #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
   set_relief +
@@ -509,7 +734,7 @@ label_y_indent <- 1.02
 
 AE <- ggarrange(empty_plot, empty_plot, empty_plot, empty_plot,
                 A, leg, E, empty_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
-                G, empty_plot, GLM, empty_plot,
+                G, empty_plot, GL, empty_plot,
                 labels = c("", "", "", "",
                            "ALDIS", "", "ECMWF +0 day", "",
                            "GAM +0 day", "", "GLM +0 day", ""),
@@ -525,12 +750,12 @@ AE <- ggarrange(empty_plot, empty_plot, empty_plot, empty_plot,
 
 
 # Add title to figure
-AE <- annotate_figure(AE, top = text_grob(sprintf("Probability of at least one lightning per year from %02dh to %02dh IFS grid cell", i - 6, i), color = "black",
+AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
                                           face = "bold", size = text_size))
 
 
 # Save the plot
-save_stat(AE, file.path(ptp, sprintf("Bin_A_E_G_G_2019_2022_%02dh_to_%02dh.svg", i-6, i)), width = 12, height = 9.5, bg = color_bg)
+save_stat(AE, file.path(ptp, sprintf("Bin_A_E_G_G_pre_Le_num_bin_2019_2022_%02dh_to_%02dh.svg", i-6, i)), width = 12, height = 9.5, bg = color_bg)
 
 }
 
@@ -604,8 +829,8 @@ text_size <- 17
 
 CSI_df <- data.frame(
   expand.grid(leadtimes = leadtimes,
-              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day", "BAM +0 day")),
-  CSI = c(CSI, TS_pers, TS_pers2, TS_BAM06, TS_BAM12, TS_BAM18, TS_BAM24))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
+              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day", "BAM +0 day", "GLM +0 day")),
+  CSI = c(CSI, TS_pers, TS_pers2, BAMstats$TS, GLMstats$TS))#, TS_BAM[[6]], TS_BAM[[12]], TS_BAM[[18]], TS_BAM[[24]]))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
 
 CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
   geom_line(linewidth = lw, alpha = al) +
@@ -616,7 +841,9 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
                                 "+2 day" = colr[4],
                                 "persistence +0 day" = colr[1],
                                 "persistence +1 day" = "pink",
-                                "BAM +0 day" = "darkgreen")) +
+                                "BAM +0 day" = "darkgreen",
+                                "GLM +0 day" = "green"
+                                )) +
   scale_x_continuous(name = "Time of day (UTC)",
                      breaks = c(6, 12, 18, 24),
                      labels = ~ sprintf("%02d to %02d", .x - 6, .x),
@@ -646,7 +873,7 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
 
 #CSI_plot
 
-save_stat(CSI_plot, file.path(ptp, "TS.svg"), width = 7)
+save_stat(CSI_plot, file.path(ptp, "TS_quantile_binary.svg"), width = 7)
 
 
 
@@ -746,13 +973,13 @@ emptyvector <- c()
 
 for (layer in layers) {
   TS_pers_layers[[6]] <- list()
-  TS_pers_layers[[6]][[layer]] <- TS_calc_short(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[6]][[layer]] <- TS_calc(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers, logi = logical_list == layer)
   TS_pers_layers[[12]] <- list()
-  TS_pers_layers[[12]][[layer]] <- TS_calc_short(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[12]][[layer]] <- TS_calc(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers, logi = logical_list == layer)
   TS_pers_layers[[18]] <- list()
-  TS_pers_layers[[18]][[layer]] <- TS_calc_short(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[18]][[layer]] <- TS_calc(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers, logi = logical_list == layer)
   TS_pers_layers[[24]] <- list()
-  TS_pers_layers[[24]][[layer]] <- TS_calc_short(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers, logi = logical_list == layer)
+  TS_pers_layers[[24]][[layer]] <- TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers, logi = logical_list == layer)
 }
 
 
