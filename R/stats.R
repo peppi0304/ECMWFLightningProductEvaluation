@@ -265,8 +265,9 @@ for (j in days) {
     print(formel)
     
     t <- timer(
-      BAM[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial) # , nthreads = 8)#method="fREML", cluster = cl)
-    )
+      #BAM[[i+24*j]] <- gam(formel, data = df[[i]], family = binomial) # bam(formel, data = df[[i]], cluster = cl, family = binomial) # , nthreads = 8)#method="fREML", cluster = cl)
+      BAM[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
+      )
     print(t)
     
     t <- timer(
@@ -453,31 +454,232 @@ for (i in leadtimes) {
 
 gc()
 
+for (i in leadtimes) {
+  # i <- 6
+  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
+}
+
+
+
 #library("boot")
 
 #GLM <- list()
 #glmcv <- list()
 #GLMstats <- list()
 
+library("mgcv")
+library("parallel")
+#library("doParallel")
+
+
+gc()
+rm(Model_alldata, asdf, nc, cl)
+gc()
+
+
+#set.seed(1)
+df <- data.frame(measurements = ifelse(rnorm(6000000, mean = 0.5), 1, 0),
+                 predictor1 = ifelse(rnorm(6000000, mean = 0.49)>=0.5,0 ,1),
+                 predictor2 = ifelse(rnorm(6000000, mean = 0.51)>=0.5,0 ,1),
+                 predictor3 = ifelse(rnorm(6000000, mean = 0.56)>=0.5,0 ,1),
+                 predictor4 = ifelse(rnorm(6000000, mean = 0.45)>=0.5,0 ,1),
+                 height = 1:6000000,
+                 yday = rep(1:300, 20000)
+                 )
+
+
+#nc <- detectCores()/2
+#nc <- 8
+#cl <- makeCluster(nc)
+gc()
+rm(Model_alldata, asdf, nc, cl, df2, formel)
+gc()
+
+
+
+
+df2 <- df[[6]]
+gc()
+
+i <- 6
+j <- 0
+formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
+    s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
+    s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
+                             i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
+nc <- 8
+cl <- makeCluster(nc)
+timer(
+# measurements ~
+#predictor1 + predictor2 + predictor3 + predictor4 +
+#  height + yday
+Model_alldata <- bam(formel,
+                     data = df2, cluster = cl, family = binomial) # cluster = cl
+)
+
+
+model_run2 <- function(df, nc) {
+  
+  i <- 6
+  j <- 0
+  formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
+    s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
+    s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
+                               i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
+  
+  #nc <- 8
+  cl <- makeCluster(nc)
+  #registerDoParallel(cl)
+  #timer(
+  # measurements ~
+  #predictor1 + predictor2 + predictor3 + predictor4 +
+  #  height + yday
+  Model_alldata <- bam(formel,
+                       data = df, cluster = cl, family = binomial) # cluster = cl
+  #)
+  
+  #stopCluster(cl)
+  #timer(
+  #Model_alldata <- gam(formel,
+  #                     data = df2, family = binomial)
+  #)
+  
+  return(Model_alldata)
+}
+
+timer(
+asdf <- model_run2(df2, 8)
+)
+
+#system.time()
+
+for (i in c(1:12)) {
+  nc <- i
+  cl <- makeCluster(nc)
+  
+  t <- timer(
+    Model_alldata <- bam(formel,
+                       data = df2, cluster = cl, family = binomial)
+    
+    #asdf <- model_run2(df2, i)
+  )
+  cat(i, "\n")
+  print(t)
+  rm(asdf, t)
+}
+
+
+
+
+# modell data not as list
+# without function 6.6 to 10.5 GB and 46% CPU
+# print(object.size(Model_alldata), standard = "legacy", units = "GB")
+# 0.5 Gb
+# within function 6.6 to 14 GB and 27% CPU
+# print(object.size(asdf), standard = "legacy", units = "GB")
+# 0.5 Gb
+# within function time to compute about 2 times as long
+
+# if 4 cores used then still 30% cpu and a bit less RAM
+
+# Real data df[[6]] and formula
+# Gam within function from 13 GB to 23 GB 16% CPU
+# Many minutes more than 5
+# Gam without function from 11.6 GB to 24 GB 17% CPU
+# Many minutes more than 4
+# BAM within function from 11.9 GB to 13.6 and 16% CPU cluster 1
+# 2.78 minutes
+# BAM within function from 11.9 GB to 19 and 31% CPU cluster 2
+# 2.28 minutes
+# BAM within function from 11.9 GB to 19 and 46% to 26 CPU cluster 3
+# 2.11 minutes
+# BAM without function from 12.3 GB to 13.9 GB and 15%  CPU cluster 1
+# 2.87 minutes
+# BAM without function from  GB to 17.2 GB and 33%  CPU cluster 2
+# 2.13 minutes
+# BAM without function from  GB to 18.5 GB and 43%  CPU cluster 3
+# 1.57 minutes
+# BAM without function from  GB to 18.5 GB and 50%  CPU cluster 4
+# 1.34 minutes
+# BAM without function from  GB to  GB and 67%  CPU cluster 5
+# 1.14 minutes
+# BAM without function from  GB to 20.5 GB and 80%  CPU cluster 6
+# 1.07 minutes
+
+
+#outside of function
+# nc <- 1 1.48 mins
+# nc <- 2 2.02 mins 2.28
+# nc <- 3 1.53 mins 1.64
+# nc <- 4 1.35 mins 1.33
+# nc <- 5 1.17 mins 1.18
+# nc <- 6 1.15 mins 1.14
+# nc <- 7 1.33 mins 1.31
+# nc <- 8 1.28 mins 1.18
+# nc <- 9 1.18 mins
+# nc <- 10 1.22 mins 1.18
+# nc <- 11 1.53 mins
+# nc <- 12 1.61 mins
+# 
+# inside of function
+# 1 
+#Time difference of 1.287169 mins about half of 2
+#2 
+#Time difference of 2.709782 mins 25%
+#3 
+#Time difference of 2.304626 mins 29%
+#4 
+#Time difference of 2.31147 mins  
+#5 
+#Time difference of 2.463837 mins
+#6 
+#Time difference of 2.673208 mins
+#7 
+#Time difference of 2.622607 mins
+#8 
+#Time difference of 2.617375 mins
+#9 
+#Time difference of 2.809055 mins
+#10 
+#Time difference of 2.985618 mins
+#11 
+#Time difference of 3.245157 mins
+#12 
+#Time difference of 3.494721 mins
+
+# gam instead of bam
+# without function from 6.3 to 10.8 GB and 13% CPU
+# within function from 6.2 to 10 GB and 14% CPU
+# similar time to compute
+
+
+
+# model data as list
+# without function 6.4 to 10.4 GB and 45% CPU
+# print(object.size(Model_alldata), standard = "legacy", units = "GB")
+# 0.5 Gb
+# within function  6.5 to 13.2  GB and 27% CPU
+# print(object.size(Model_alldata), standard = "legacy", units = "GB")
+# 0.5 Gb
 
 
 
 
 
 
-
-model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
+model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster = cl, save = FALSE)
   starttime <- Sys.time()
   
   fun_name <- deparse(substitute(FUN))
   n <- 0
   # K <- 7
   # fun_name <- "glm"
+  # fun_name <- "bam"
   # save <- FALSE
   
   #if (fun_name == "glm") {cat("true glm", "\n")}
   
-  if (fun_name == "bam") {BAMstats_alldata <- data.frame()}
+  if (fun_name == "bam") {GAMstats_alldata <- data.frame()}
   if (fun_name == "glm") {GLMstats_alldata <- data.frame()}
   Modelstats <- list()
   t <- list()
@@ -511,10 +713,12 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
         
         print(formel)
         
-        cat("Modeling", "\n")
+        cat("Modeling bam", "\n")
         # Make model with all data
+        #Model_alldata[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
         t[["Model all data"]] <- timer(
-          Model_alldata[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
+          Model_alldata[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial) # cluster = cl,
+          #BAM[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
         )
         print(t[["Model all data"]])
         
@@ -562,19 +766,18 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
       
       #sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]>a)
       df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]] <- NA #[1:lenge]
-      df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]][pred_Model>a] <- 1
-      df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]][pred_Model<=a] <- 0
+      df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]] <- ifelse(pred_Model>a, 1, 0)
       
       cat("",sum(df[[i]]$aldis_bin), "\n", sum(df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]]), "\n")
       #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]])))
       
-      if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]]))>10) {
-        stop(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i))}
+      #if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]]))>10) {
+      #  warning(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i))}
       
       # function(modelstats, k, measurments, predictions_bin, predictions, model)
       cat("Calculating statistics", "\n")
       if (fun_name == "bam") {
-        BAMstats_alldata <- stats(BAMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
+        GAMstats_alldata <- stats(GAMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
       if (fun_name == "glm") {
         GLMstats_alldata <- stats(GLMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
 
@@ -627,7 +830,9 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
           cat("Modeling", "\n")
           # Make model with all data
           t[["Model"]] <- timer(
-            Model[[i+24*j]] <- bam(formel, data = df[[i]][train,], cluster = cl, family = binomial)
+            Model[[i+24*j]] <- bam(formel, data = df[[i]][train,], cluster = cl, family = binomial) # cluster = cl,
+            # bam(formel, data = df[[i]][train,], cluster = cl, family = binomial)
+            # gam(formel, data = df[[i]][train,], family = binomial)
           )
           print(t[["Model"]])
           
@@ -662,8 +867,9 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
         
         #sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]>a)
         pred_Model_bin <- NA[1:length(test)]
-        pred_Model_bin[pred_Model>a] <- 1
-        pred_Model_bin[pred_Model<=a] <- 0
+        pred_Model_bin <- ifelse(pred_Model>a, 1, 0)
+        #pred_Model_bin[pred_Model>a] <- 1
+        #pred_Model_bin[pred_Model<=a] <- 0
         
         cat("",sum(df[[i]]$aldis_bin[test]), "\n", sum(pred_Model_bin), "\n")
         #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]])))
@@ -681,6 +887,8 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
         #n <- (which(j == days)*which(i == leadtimes)+which(j == days)*which(i == leadtimes)*k)
         ratio <- n/(length(days)*length(leadtimes)+length(days)*length(leadtimes)*K)
         
+        # as.numeric makes minutes and seconds to the same so estimation is wrong
+        # when there are minutes
         endtime2 <- starttime +
           length(days)*length(leadtimes)*(
             as.numeric(t[["Model all data"]])+
@@ -715,12 +923,14 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
   }
   
   if (fun_name == "bam") {
-    row.names(BAMstats_alldata) <- BAMstats_alldata$k}
+    row.names(GAMstats_alldata) <- GAMstats_alldata$k}
   if (fun_name == "glm") {
     row.names(GLMstats_alldata) <- GLMstats_alldata$k}
   
+  #GAMallstats <- list(GAMstats_alldata = GAMstats_alldata, Modelstats = Modelstats)
+  
   if (fun_name == "bam") {
-    return(list(BAMstats_alldata = BAMstats_alldata, Modelstats = Modelstats))}
+    return(list(GAMstats_alldata = GAMstats_alldata, Modelstats = Modelstats))}
   if (fun_name == "glm") {
     return(list(GLMstats_alldata = GLMstats_alldata, Modelstats = Modelstats))}
   
@@ -736,14 +946,17 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) {
 K <- 7
 
 gc()
-GAMallstats <- model_run(df, K, bam, cluster = cl, save = FALSE)
-saveRDS(GAMallstats, file.path(ptd, "GAMallstats.rds"))
+# GAMallstats <- model_run(df, K, save = FALSE)
+
+allstatsGAM <- model_run(df, K, bam, cluster = cl, save = FALSE)
+saveRDS(allstatsGAMallstats, file.path(ptd, "allstatsGAM.rds"))
 
 gc()
-GLMallstats <- model_run(df, K, glm, save = FALSE)
-saveRDS(GLMallstats, file.path(ptd, "GSMallstats.rds"))
+allstatsGLMallstats <- model_run(df, K, glm, save = FALSE)
+saveRDS(allstatsGLM, file.path(ptd, "allstatsGSM.rds"))
 
-
+#allstatsGLM <- readRDS(file.path(ptd, "GSMallstats.rds"))
+#allstatsGLM <- list(GLMstats_alldata = GLMallstats[[1]], Modelstats = GLMallstats[[2]])
 
 GLMMittel <- data.frame()
 GAMMittel <- data.frame()
