@@ -141,7 +141,7 @@ for (leadtime in leadtimes) {
 
 days <- seq(0,2)
 
-
+gc()
 
 # Simple forecast models --------------------------------------------------
 
@@ -174,14 +174,15 @@ TS_pers2 <- c(
   TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers2)
 )
 
+gc()
 
 # simple GAM
 
 
-library("parallel")
-nc <- detectCores()/2
-nc <- 8
-cl <- makeCluster(nc)
+#library("parallel")
+#nc <- detectCores()/2
+#nc <- 8
+#cl <- makeCluster(nc)
 
 
 # GAM
@@ -230,96 +231,6 @@ lenge <- length(df[[i]]$aldis_bin)
 #  ColName <- paste0("FOLD",i)
 #  mydf[[ColName]] <- ifelse(mydf$Root %in% Group1, "Train","Test")
 #}
-
-  
-  
-library("Metrics") # rmse auc
-library("DescTools") # brier score
-
-BAM <- list()
-BAMstats <- data.frame()
-#days <- 0
-
-for (j in days) {
-  for (i in leadtimes) {
-    cat(i, i+24*j,"\n")
-  }
-}
-
-gc()
-# First leadtimes then days so stats dataframe is in the right order
-for (j in days) {
-  for (i in leadtimes) {
-    # i <- 6
-    # j <- 0
-    
-    pred_BAM <- list()
-    
-    #formel <- as.formula(sprintf("aldis_bin ~ s(height, k = 5, bs = 'cr') +
-    #s(yday, k = 12, bs = 'cc') + litota_bin_%02d + s(longitude, bs = 'cr') +
-    #                             s(latitude, bs = 'cr')", i+24*j))
-    formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
-    s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
-    s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
-                                 i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
-    print(formel)
-    
-    t <- timer(
-      #BAM[[i+24*j]] <- gam(formel, data = df[[i]], family = binomial) # bam(formel, data = df[[i]], cluster = cl, family = binomial) # , nthreads = 8)#method="fREML", cluster = cl)
-      BAM[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
-      )
-    print(t)
-    
-    t <- timer(
-      pred_BAM[[i+24*j]] <- predict(BAM[[i+24*j]], type = "response")#, type = "response") # , df[[6]] type = "response"
-    )
-    print(t)
-    
-    # rm(pred_BAM)
-    # pred_BAM <- predict(BAM[[i+24*j]], type = "response")
-    
-    df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]] <- pred_BAM[[i+24*j]] #bin_pred_BAMxx
-    
-    rm(pred_BAM)
-    gc()
-    
-    
-    # New binary approach with quantile
-    a <- quantile(df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]],
-                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
-                  names = FALSE, type = 5)
-    
-    #sum(df[[i]][[sprintf("pred_BAM%02d_bin", i)]]>a)
-    df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]] <- NA#[1:lenge]
-    df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]][df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]]>a] <- 1
-    df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]][df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]]<=a] <- 0
-    
-    cat("",sum(df[[i]]$aldis_bin), "\n", sum(df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]]), "\n")
-    #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]])))
-    
-    if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]]))>10) {
-      stop(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i))}
-    
-    gc()
-    
-    BAMstats <- rbind(BAMstats, data.frame(
-      leadtime <- i+24*j,
-      TS = TS_calc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_bin", i+24*j)]]),
-      MEAN = mean(df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]]),
-      RMSE = rmse(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]]), 
-      AUC = auc(df[[i]]$aldis_bin, df[[i]][[sprintf("pred_BAM%02d_num_bin", i+24*j)]]), 
-      BS = BrierScore(BAM[[i+24*j]])))
-    
-    
-    
-    gc()
-  }
-  gc()
-}
-
-row.names(BAMstats) <- BAMstats$leadtime
-#BAMstats <- round(BAMstats, 3)
-gc()
 
 
 
@@ -452,240 +363,72 @@ for (i in leadtimes) {
 # Make a simple GLM model
 # empty lists for model and prediction to calculate iterative
 
-gc()
 
-for (i in leadtimes) {
-  # i <- 6
-  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
+
+strip_glm <- function(cm) {
+  cm$y = c()
+  cm$model = c()
+  
+  cm$residuals = c()
+  cm$fitted.values = c()
+  cm$effects = c()
+  cm$qr$qr = c()  
+  cm$linear.predictors = c()
+  cm$weights = c()
+  cm$prior.weights = c()
+  cm$data = c()
+  
+  
+  cm$family$variance = c()
+  cm$family$dev.resids = c()
+  cm$family$aic = c()
+  cm$family$validmu = c()
+  cm$family$simulate = c()
+  attr(cm$terms,".Environment") = c()
+  attr(cm$formula,".Environment") = c()
+  
+  return(cm)
 }
 
+Model_GLM_leadtime_06 <- strip_glm(Model_GLM_leadtime_06)
+saveRDS(Model_GLM_leadtime_06, file.path(ptd, "testmodel.rds"))
 
 
-#library("boot")
-
-#GLM <- list()
-#glmcv <- list()
-#GLMstats <- list()
-
-library("mgcv")
-library("parallel")
-#library("doParallel")
-
-
-gc()
-rm(Model_alldata, asdf, nc, cl)
-gc()
-
-
-#set.seed(1)
-df <- data.frame(measurements = ifelse(rnorm(6000000, mean = 0.5), 1, 0),
-                 predictor1 = ifelse(rnorm(6000000, mean = 0.49)>=0.5,0 ,1),
-                 predictor2 = ifelse(rnorm(6000000, mean = 0.51)>=0.5,0 ,1),
-                 predictor3 = ifelse(rnorm(6000000, mean = 0.56)>=0.5,0 ,1),
-                 predictor4 = ifelse(rnorm(6000000, mean = 0.45)>=0.5,0 ,1),
-                 height = 1:6000000,
-                 yday = rep(1:300, 20000)
-                 )
-
-
-#nc <- detectCores()/2
-#nc <- 8
-#cl <- makeCluster(nc)
-gc()
-rm(Model_alldata, asdf, nc, cl, df2, formel)
-gc()
-
-
-
-
-df2 <- df[[6]]
-gc()
-
-i <- 6
-j <- 0
-formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
-    s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
-    s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
-                             i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
+K <- 7
+save <- TRUE
+# fun_name <- "glm"
+fun_name <- "bam"
 nc <- 8
-cl <- makeCluster(nc)
-timer(
-# measurements ~
-#predictor1 + predictor2 + predictor3 + predictor4 +
-#  height + yday
-Model_alldata <- bam(formel,
-                     data = df2, cluster = cl, family = binomial) # cluster = cl
-)
 
 
-model_run2 <- function(df, nc) {
-  
-  i <- 6
-  j <- 0
-  formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
-    s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
-    s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
-                               i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
-  
-  #nc <- 8
-  cl <- makeCluster(nc)
-  #registerDoParallel(cl)
-  #timer(
-  # measurements ~
-  #predictor1 + predictor2 + predictor3 + predictor4 +
-  #  height + yday
-  Model_alldata <- bam(formel,
-                       data = df, cluster = cl, family = binomial) # cluster = cl
-  #)
-  
-  #stopCluster(cl)
-  #timer(
-  #Model_alldata <- gam(formel,
-  #                     data = df2, family = binomial)
-  #)
-  
-  return(Model_alldata)
-}
-
-timer(
-asdf <- model_run2(df2, 8)
-)
-
-#system.time()
-
-for (i in c(1:12)) {
-  nc <- i
-  cl <- makeCluster(nc)
-  
-  t <- timer(
-    Model_alldata <- bam(formel,
-                       data = df2, cluster = cl, family = binomial)
-    
-    #asdf <- model_run2(df2, i)
-  )
-  cat(i, "\n")
-  print(t)
-  rm(asdf, t)
-}
+gc()
 
 
 
-
-# modell data not as list
-# without function 6.6 to 10.5 GB and 46% CPU
-# print(object.size(Model_alldata), standard = "legacy", units = "GB")
-# 0.5 Gb
-# within function 6.6 to 14 GB and 27% CPU
-# print(object.size(asdf), standard = "legacy", units = "GB")
-# 0.5 Gb
-# within function time to compute about 2 times as long
-
-# if 4 cores used then still 30% cpu and a bit less RAM
-
-# Real data df[[6]] and formula
-# Gam within function from 13 GB to 23 GB 16% CPU
-# Many minutes more than 5
-# Gam without function from 11.6 GB to 24 GB 17% CPU
-# Many minutes more than 4
-# BAM within function from 11.9 GB to 13.6 and 16% CPU cluster 1
-# 2.78 minutes
-# BAM within function from 11.9 GB to 19 and 31% CPU cluster 2
-# 2.28 minutes
-# BAM within function from 11.9 GB to 19 and 46% to 26 CPU cluster 3
-# 2.11 minutes
-# BAM without function from 12.3 GB to 13.9 GB and 15%  CPU cluster 1
-# 2.87 minutes
-# BAM without function from  GB to 17.2 GB and 33%  CPU cluster 2
-# 2.13 minutes
-# BAM without function from  GB to 18.5 GB and 43%  CPU cluster 3
-# 1.57 minutes
-# BAM without function from  GB to 18.5 GB and 50%  CPU cluster 4
-# 1.34 minutes
-# BAM without function from  GB to  GB and 67%  CPU cluster 5
-# 1.14 minutes
-# BAM without function from  GB to 20.5 GB and 80%  CPU cluster 6
-# 1.07 minutes
-
-
-#outside of function
-# nc <- 1 1.48 mins
-# nc <- 2 2.02 mins 2.28
-# nc <- 3 1.53 mins 1.64
-# nc <- 4 1.35 mins 1.33
-# nc <- 5 1.17 mins 1.18
-# nc <- 6 1.15 mins 1.14
-# nc <- 7 1.33 mins 1.31
-# nc <- 8 1.28 mins 1.18
-# nc <- 9 1.18 mins
-# nc <- 10 1.22 mins 1.18
-# nc <- 11 1.53 mins
-# nc <- 12 1.61 mins
-# 
-# inside of function
-# 1 
-#Time difference of 1.287169 mins about half of 2
-#2 
-#Time difference of 2.709782 mins 25%
-#3 
-#Time difference of 2.304626 mins 29%
-#4 
-#Time difference of 2.31147 mins  
-#5 
-#Time difference of 2.463837 mins
-#6 
-#Time difference of 2.673208 mins
-#7 
-#Time difference of 2.622607 mins
-#8 
-#Time difference of 2.617375 mins
-#9 
-#Time difference of 2.809055 mins
-#10 
-#Time difference of 2.985618 mins
-#11 
-#Time difference of 3.245157 mins
-#12 
-#Time difference of 3.494721 mins
-
-# gam instead of bam
-# without function from 6.3 to 10.8 GB and 13% CPU
-# within function from 6.2 to 10 GB and 14% CPU
-# similar time to compute
-
-
-
-# model data as list
-# without function 6.4 to 10.4 GB and 45% CPU
-# print(object.size(Model_alldata), standard = "legacy", units = "GB")
-# 0.5 Gb
-# within function  6.5 to 13.2  GB and 27% CPU
-# print(object.size(Model_alldata), standard = "legacy", units = "GB")
-# 0.5 Gb
-
-
-
-
-
-
-model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster = cl, save = FALSE)
-  starttime <- Sys.time()
-  
+model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, save = FALSE)
   fun_name <- deparse(substitute(FUN))
+  
+  
+  starttime <- Sys.time()
   n <- 0
   # K <- 7
   # fun_name <- "glm"
   # fun_name <- "bam"
   # save <- FALSE
   
-  #if (fun_name == "glm") {cat("true glm", "\n")}
   
-  if (fun_name == "bam") {GAMstats_alldata <- data.frame()}
-  if (fun_name == "glm") {GLMstats_alldata <- data.frame()}
+  #if (fun_name == "glm") {cat("true glm", "\n")}
+  Modelstats_alldata <- data.frame()
+  #if (fun_name == "bam") {GAMstats_alldata <- data.frame()}
+  #if (fun_name == "glm") {GLMstats_alldata <- data.frame()}
   Modelstats <- list()
   t <- list()
   
   for (i in leadtimes) {
     # i <- 6
+    lenge <- length(df[[i]]$aldis_bin)
+    df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
+    
     if (fun_name == "glm") {
       df[[i]]$ydaysin <- sin(2*pi*df[[i]]$yday/365)
       df[[i]]$ydaycos <- cos(2*pi*df[[i]]$yday/365)
@@ -715,6 +458,7 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
         
         cat("Modeling bam", "\n")
         # Make model with all data
+        cl <- makeCluster(nc)
         #Model_alldata[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial)
         t[["Model all data"]] <- timer(
           Model_alldata[[i+24*j]] <- bam(formel, data = df[[i]], cluster = cl, family = binomial) # cluster = cl,
@@ -776,15 +520,16 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
       
       # function(modelstats, k, measurments, predictions_bin, predictions, model)
       cat("Calculating statistics", "\n")
-      if (fun_name == "bam") {
-        GAMstats_alldata <- stats(GAMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
-      if (fun_name == "glm") {
-        GLMstats_alldata <- stats(GLMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
+      Modelstats_alldata <- stats(Modelstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)
+      #if (fun_name == "bam") {
+      #  GAMstats_alldata <- stats(GAMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
+      #if (fun_name == "glm") {
+      #  GLMstats_alldata <- stats(GLMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
 
       
       # Save model as .rds file
       if (save == TRUE) {
-        cat("Saving: ", file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", Model_name, i+24*j)))
+        cat("Saving: ", file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", Model_name, i+24*j)), "\n")
         t[["Save all data"]] <- timer(
         saveRDS(Model_alldata[[i+24*j]], file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", Model_name, i+24*j)))
         )
@@ -812,9 +557,6 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
         indices <- c((fold_length*(k-1)+1):(fold_length*(k)))
         train <- cv_vector[-indices]
         test <- cv_vector[indices]
-        #cat("Indices", indices, "\n",
-        #    "Train", train, "\n",
-        #    "Test", test, "\n")
         
         # Make model with train data
         
@@ -829,6 +571,7 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
         if (fun_name == "bam") {
           cat("Modeling", "\n")
           # Make model with all data
+          cl <- makeCluster(nc)
           t[["Model"]] <- timer(
             Model[[i+24*j]] <- bam(formel, data = df[[i]][train,], cluster = cl, family = binomial) # cluster = cl,
             # bam(formel, data = df[[i]][train,], cluster = cl, family = binomial)
@@ -891,19 +634,19 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
         # when there are minutes
         endtime2 <- starttime +
           length(days)*length(leadtimes)*(
-            as.numeric(t[["Model all data"]])+
-              as.numeric(t[["Pred all data"]])+
-              ifelse(save, as.numeric(t[["Save all data"]]), as.numeric(0))) +
+            as.numeric(t[["Model all data"]], unit = "secs")+
+              as.numeric(t[["Pred all data"]], unit = "secs")+
+              ifelse(save, as.numeric(t[["Save all data"]], unit = "secs"), as.numeric(0))) +
           length(days)*length(leadtimes)*K*(
-            as.numeric(t[["Model"]])+as.numeric(t[["Pred"]])+ as.numeric(2.7))
+            as.numeric(t[["Model"]], unit = "secs")+as.numeric(t[["Pred"]], unit = "secs")+ as.numeric(2.7))
         
         endtime <- Sys.time() + (1-ratio) * (
           length(days)*length(leadtimes)*(
-            as.numeric(t[["Model all data"]])+
-              as.numeric(t[["Pred all data"]])+
-              ifelse(save, as.numeric(t[["Save all data"]]), as.numeric(0))) +
+            as.numeric(t[["Model all data"]], unit = "secs")+
+              as.numeric(t[["Pred all data"]], unit = "secs")+
+              ifelse(save, as.numeric(t[["Save all data"]], unit = "secs"), as.numeric(0))) +
             length(days)*length(leadtimes)*K*(
-              as.numeric(t[["Model"]])+as.numeric(t[["Pred"]]))+ as.numeric(2.7))
+              as.numeric(t[["Model"]], unit = "secs")+as.numeric(t[["Pred"]], unit = "secs"))+ as.numeric(2.7))
         
         
         cat("###########################################################", "\n")
@@ -920,19 +663,28 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
       }
       row.names(Modelstats[[i+24*j]]) <- Modelstats[[i+24*j]]$k
     }
+    
+    saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
   }
+
+
+  
+  row.names(Modelstats_alldata) <- Modelstats_alldata$k
+  
+  #if (fun_name == "bam") {
+  #  row.names(GAMstats_alldata) <- GAMstats_alldata$k}
+  #if (fun_name == "glm") {
+  #  row.names(GLMstats_alldata) <- GLMstats_alldata$k}
+  
+  #allstatsGAM <- list(GAMstats_alldata = GAMstats_alldata, Modelstats = Modelstats)
+  
   
   if (fun_name == "bam") {
-    row.names(GAMstats_alldata) <- GAMstats_alldata$k}
+    saveRDS(list(GAMstats_alldata = Modelstats_alldata, Modelstats = Modelstats), file.path(ptd, "allstatsGAM.rds"))
+    return(list(GAMstats_alldata = Modelstats_alldata, Modelstats = Modelstats, df = df))}
   if (fun_name == "glm") {
-    row.names(GLMstats_alldata) <- GLMstats_alldata$k}
-  
-  #GAMallstats <- list(GAMstats_alldata = GAMstats_alldata, Modelstats = Modelstats)
-  
-  if (fun_name == "bam") {
-    return(list(GAMstats_alldata = GAMstats_alldata, Modelstats = Modelstats))}
-  if (fun_name == "glm") {
-    return(list(GLMstats_alldata = GLMstats_alldata, Modelstats = Modelstats))}
+    saveRDS(list(GLMstats_alldata = Modelstats_alldata, Modelstats = Modelstats), file.path(ptd, "allstatsGLM.rds"))
+    return(list(GLMstats_alldata = Modelstats_alldata, Modelstats = Modelstats, df = df))}
   
   
 }
@@ -940,154 +692,259 @@ model_run <- function(df, K, FUN, cluster = cl, save = FALSE) { # , FUN, cluster
 
 
 
+i <- 18
+j <- 0
+
+BAM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+predBAMnew <- predict.gam(BAM, type = "response")
+df[[i]][[sprintf("pred_%s%02d_num_bin_new", "BAM", i+24*j)]] <- predBAMnew
+
+predBAMnew2 <- predict(BAM, type = "response")
+df[[i]][[sprintf("pred_%s%02d_num_bin_new2", "BAM", i+24*j)]] <- predBAMnew2
+
+summary(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]])
+summary(df[[i]][[sprintf("pred_%s%02d_num_bin_new", "BAM", i+24*j)]])
+summary(df[[i]][[sprintf("pred_%s%02d_num_bin_new2", "BAM", i+24*j)]])
+sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] - df[[i]][[sprintf("pred_%s%02d_num_bin_new2", "BAM", i+24*j)]])
+sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]])
+sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] - df[[i]][[sprintf("pred_%s%02d_num_bin_new", "BAM", i+24*j)]])
+
+
+
+gc()
+for (i in leadtimes) {
+  for (j in days) {
+    cat(i,j,"\n")
+    
+    lenge <- length(df[[i]]$aldis_bin)
+    
+    # BAM
+    BAM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+    predBAM <- predict(BAM, type = "response")
+    df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] <- predBAM
+    
+    a <- quantile(predBAM,
+                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                  names = FALSE, type = 5)
+    df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- NA #[1:lenge]
+    df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- ifelse(predBAM>a, 1, 0)
+    
+    
+    
+    # GLM
+    GLM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "GLM", i+24*j)))
+    predGLM <- predict(GLM, type = "response")
+    df[[i]][[sprintf("pred_%s%02d_num_bin", "GLM", i+24*j)]] <- predGLM
+    
+    a <- quantile(predGLM,
+                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                  names = FALSE, type = 5)
+    df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- NA #[1:lenge]
+    df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- ifelse(predGLM>a, 1, 0)
+    
+    
+    rm(GLM, predGLM, BAM, predBAM)
+    gc()
+  }
+  saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
+  df[[i]] <- NA
+  gc()
+}
+
+
+
+
+
+mt<- list()
+mt[[1]] <- 1
+
+mt[[2]] <- 2
+mt[[3]] <- 3
+
+mt[[2]] <- NA
+
+
+add <- function(mt) {
+  mt[["asdf2"]] <- 5
+}
+
+add(mt)
+
+
+mt[["asdf"]] <- 5
+mt[["asdf2"]] <- 5
+
+mt[c(1,2)]
+mt2 <- mt[c("asdf", "asdf2")]
 
 
 
 K <- 7
 
 gc()
-# GAMallstats <- model_run(df, K, save = FALSE)
-
-allstatsGAM <- model_run(df, K, bam, cluster = cl, save = FALSE)
-saveRDS(allstatsGAMallstats, file.path(ptd, "allstatsGAM.rds"))
+#nc <- detectCores()/2
+nc <- 8
 
 gc()
-allstatsGLMallstats <- model_run(df, K, glm, save = FALSE)
-saveRDS(allstatsGLM, file.path(ptd, "allstatsGSM.rds"))
+GAM <- model_run(df, K, bam, nc = nc, save = TRUE)
+allstatsGAM <- GAM[c("GAMstats_alldata", "Modelstats")]
+df <- GAM["df"]
+
+gc()
+GLM <- model_run(df, K, glm, save = TRUE)
+allstatsGLM <- GLM[c("GLMstats_alldata", "Modelstats")]
+df <- GLM["df"]
+
+
+
+gc()
+df <- list()
+for (i in leadtimes) {
+  df[[i]] <- readRDS(file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
+}
+allstatsGAM <- readRDS(file.path(ptd, "allstatsGAM.rds"))
+allstatsGLM <- readRDS(file.path(ptd, "allstatsGLM.rds"))
+
+
+Model_name <- "GLM"
+Modelstats_alldata <- data.frame()
+for (i in leadtimes) {
+  for (j in days) {
+    
+    #i <- 6
+    #j <- 0
+    
+    Modelstats_alldata <- stats(Modelstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], df[[i]][[sprintf("pred_%s%02d_num_bin", Model_name, i+24*j)]])
+    
+  }
+}
+
+
+# RMSE, AUC, BS plots -----------------------------------------------------
+
 
 #allstatsGLM <- readRDS(file.path(ptd, "GSMallstats.rds"))
 #allstatsGLM <- list(GLMstats_alldata = GLMallstats[[1]], Modelstats = GLMallstats[[2]])
 
-GLMMittel <- data.frame()
 GAMMittel <- data.frame()
+GLMMittel <- data.frame()
 rownames <- c()
 for (j in days) {
   for (i in leadtimes) {
     cat(i+24*j, "\n")
     rownames <- c(rownames, i+24*j)
-    GLMMittel <- rbind(GLMMittel, data.frame(as.list(colMeans(GLMallstats[["Modelstats"]][[i+24*j]]))))
-    GAMMittel <- rbind(GAMMittel, data.frame(as.list(colMeans(GAMallstats[["Modelstats"]][[i+24*j]]))))
+    GAMMittel <- rbind(GAMMittel, data.frame(as.list(colMeans(allstatsGAM[["Modelstats"]][[i+24*j]])),
+                       SDRMSE = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["RMSE"]]),
+                       SDAUC = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["AUC"]]),
+                       SDBS = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["BS"]])
+                       ))
+    GLMMittel <- rbind(GLMMittel, data.frame(as.list(colMeans(allstatsGLM[["Modelstats"]][[i+24*j]])),
+                      SDRMSE = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["RMSE"]]),
+                      SDAUC = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["AUC"]]),
+                      SDBS = sd(allstatsGAM[["Modelstats"]][[i+24*j]][["BS"]])
+                      ))
     
-    #Mittel[[i+24*j]] <- colMeans(GLMallstats[["Modelstats"]][[i+24*j]])
     
   }
 }
-row.names(GLMMittel) <- rownames
 row.names(GAMMittel) <- rownames
+row.names(GLMMittel) <- rownames
 
 
-
-
-
-#lenge <- 9
-#K <- 3
+EC <- data.frame()
+pers <- data.frame()
 
 for (j in days) {
   for (i in leadtimes) {
-    # add emtpy data.frame
+    #i <- 6
+    #j <- 0
     
-    # Add new predictors of yday
-    
-    # Make model with all data
-    
-    # Save model as .rds file
-    
-    for (k in 1:K) {
-      #k <- 1
-      #k <- K
-      
-      # shuffle data and make vector for K-fold seperation
-      set.seed(1)
-      cv_vector <- sample(lenge)
-      fold_length <- lenge/K
-      indices <- c((fold_length*(k-1)+1):(fold_length*(k)))
-      train <- cv_vector[-indices]
-      test <- cv_vector[indices]
-      cat("Indices", indices, "\n",
-          "Train", train, "\n",
-          "Test", test, "\n")
-      
-      # Make model with train data
-      
-      # Make prediction with test data
-      
-      # Calculate stats
-      
-      # Save model as .rds file
-      
-      # Remove model and clear cache for RAM usage
-      
-    }
-    
-    
+    EC <- stats(EC, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("litota_bin_%02d", i+24*j)]], df[[i]][[sprintf("litota_bin_%02d", i+24*j)]] )
+    #pers <- stats(pers, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("litota_bin_%02d", i+24*j)]], df[[i]][[sprintf("litota_bin_%02d", i+24*j)]] )
   }
 }
 
 
 
-for (j in days) {
-  for (i in leadtimes) {
-    # i <- 6
-    GLMstats[[i+24*j]] <- data.frame()
-    pred_GLM <- list()
-    
-    df[[i]]$ydaysin <- sin(2*pi*df[[i]]$yday/365)
-    df[[i]]$ydaycos <- cos(2*pi*df[[i]]$yday/365)
-    
-    df[[i]]$ydaysin2 <- sin(2*2*pi*df[[i]]$yday/365)
-    df[[i]]$ydaycos2 <- cos(2*2*pi*df[[i]]$yday/365)
-    
-    formel <- as.formula(sprintf("aldis_bin ~ height + ydaysin + ydaycos + ydaysin2 + ydaycos2 +
-                      litota_bin_%02d + longitude + latitude", i+24*j))
-    print(formel)
-    
-    t <- timer(
-      GLM[[i+24*j]] <- glm(formel, data = df[[i]], family = binomial)
+lw <- 0.7
+al <- 1
+colr <- hue_pal()(4)
+text_size <- 17
+
+for (s in c("RMSE", "BS", "AUC")) {
+  #score <- s
+  sdname <- sprintf("SD%s", s)
+  
+  stats_df <- data.frame(
+    expand.grid(leadtimes = seq(6, 72, 6),
+                model = c("ECMWF", "GAM", "GLM")),
+    score = c(EC[[s]], GAMMittel[[s]], GLMMittel[[s]])#,
+    #sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]])
     )
-    print(t) # 24 seconds
-    t <- timer(
-      pred_GLM[[i+24*j]] <- predict(GLM[[i+24*j]], type = "response")
+  maxscore <- max(stats_df$score)
+  nhalfsteps <- 14
+  halfstep <- maxscore/nhalfsteps
+  minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep, 0, maxscore)(c(0, stats_df$score))
+  breaks <- minorbreaks[seq(1, length(minorbreaks), 2)]
+  #cat(minorbreaks, "\n")
+  #cat(breaks, "\n")
+  #cat(length(minorbreaks), "\n")
+  
+  
+  Model_stats_plot <- ggplot(data = stats_df, aes(x = leadtimes, y = score, color = model)) +
+    geom_line(linewidth = lw, alpha = al) +
+    #geom_errorbar(aes(ymin = score - sd, ymax = score + sd), width = .7#,
+    #              #position = position_dodge(0.05)
+    #              ) +
+    scale_color_manual(name = "",
+                       #breaks = c("ya", "y1", "y2", "y3"),
+                       values = c("ECMWF" = colr[2],
+                                  "GAM" = colr[3],
+                                  "GLM" = colr[4]#,
+                                  #"persistence +0 day" = colr[1],
+                                  #"persistence +1 day" = "pink",
+                                  #"BAM +0 day" = "darkgreen"#,
+                                  #"GLM +0 day" = "green"
+                       )) +
+    scale_x_continuous(name = "Lead time (hours)",
+                       breaks = seq(6, 72, 6),
+                       labels = ~ sprintf("%02d", .x),
+                       limits = c(6, 72),
+                       expand = c(0, 0) ) +
+    scale_y_continuous(name = s,
+                       position = "left",
+                       breaks = breaks, #ggplot_breaks(limits = c(0, maxscore), N = 7, max_breaks = 10, include_bounds = FALSE), #get_breaks(n = 7, by = step, from = 0),
+                       minor_breaks = minorbreaks, #ggplot_breaks(limits = c(0, maxscore), N = 14, max_breaks = 20, include_bounds = FALSE),# get_breaks(n = 14, by = halfstep, from = 0), #seq(0, max(CSI)+0.02, 0.02),
+                       limits = c(0, max(c(breaks, minorbreaks))), # max(CSI)
+                       expand = c(0, 0) ) +
+    labs(title = sprintf("%s for all 12 leadtimes", score)) +
+    theme(legend.position = "right",
+          plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+          text = element_text(size = text_size, color = "black"),
+          #plot.background = element_rect(fill = "transparent",
+          #                               colour = NA_character_),
+          panel.background = element_rect(fill = "transparent",
+                                          colour = NA_character_),
+          axis.text = element_text(color = "black"),
+          #panel.border = element_rect(colour = NA_character_,
+          #                            fill = NA, linewidth = 0.5),
+          panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
+          panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
+          panel.grid.minor.x = element_line(color = NA_character_)
     )
-    print(t) # 0 seconds
-    #pred_GLM06[pred_GLM06<0] <- 0
-    df[[i]][[sprintf("pred_GLM%02d_num_bin", i+24*j)]] <- pred_GLM[[i+24*j]]
-    
-    t <- timer(
-      glmcv[[i+24*j]] <- cv.glm(df[[i]], GLM[[i+24*j]], K = 10)
-    )
-    print(t) # 3.7 mins K = 10
-    
-    rm(pred_GLM)
-    gc()
-    
-    # Make actual binary data for TS
-    a <- quantile(df[[i]][[sprintf("pred_GLM%02d_num_bin", i+24*j)]],
-                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
-                  names = FALSE, type = 5)
-    
-    #sum(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]>a)
-    df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]] <- NA#[1:lenge]
-    df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]][df[[i]][[sprintf("pred_GLM%02d_num_bin", i+24*j)]]>a] <- 1
-    df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]][df[[i]][[sprintf("pred_GLM%02d_num_bin", i+24*j)]]<=a] <- 0
-    
-    
-    cat("",sum(df[[i]]$aldis_bin), "\n", sum(df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]]), "\n")
-    #cat(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]])))
-    
-    if(abs(sum(df[[i]]$aldis_bin)-sum(df[[i]][[sprintf("pred_GLM%02d_bin", i+24*j)]]))>10) {
-      stop(sprintf("Sums of aldis and model have a difference above 10 on timestep %02d", i+24*j))}
-    
-    GLMstats[[i+24*j]] <- stats(modelstats, k, measurments, predictions, model)
-    
-    
-    
-  }
-  gc()
+  
+  save_stat(Model_stats_plot, file.path(ptp, sprintf("Models_%ssd.svg", s)), width = 7)
+  
 }
 
-row.names(GLMstats) <- GLMstats$k
-#GLMstats <- round(GLMstats, 3)
-gc()
+
+
+
+
+
+
+
+
 
 # With no pagefile stopped at leadtime 54. last glmcv took 5.17 mins
 # Same when with RAM at 6000 and such
@@ -1165,6 +1022,7 @@ summariser <- function(x) {
   # collogi[predic]
   # collogi[predic & !excl]
   # collogi[!predic & !excl]
+  # do sum on columns that have abs or bin in them, do mean for the rest of them
   predic_abs <- grepl("abs", collogi, fixed = TRUE)# & !grepl("bin", collogi, fixed = TRUE)
   predic_bin <- grepl("bin", collogi, fixed = TRUE)
   #asdf <- x[,predic1]
