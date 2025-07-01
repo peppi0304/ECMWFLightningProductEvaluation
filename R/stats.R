@@ -129,17 +129,19 @@ ptp <- file.path("C:", "Data", "Uni", "Masterarbeit", "plots")
 
 # Read in all merge_data.R files
 leadtimes <- c(6, 12, 18, 24)
+days <- seq(0,2)
+
 
 df <- list()
 
-for (leadtime in leadtimes) {
+for (i in leadtimes) {
   #leadtim <- 6
   fp <- file.path(ptd, "MERGED",
-                  sprintf("EC_ALD_%02dh_to_%02dh.rds", (leadtime -6), leadtime))
-  df[[leadtime]] <- readRDS(fp)
+                  sprintf("EC_ALD_%02dh_to_%02dh.rds", (i -6), i))
+  df[[i]] <- readRDS(fp)
 }
 
-days <- seq(0,2)
+
 
 gc()
 
@@ -147,34 +149,19 @@ gc()
 
 indexa <- min(which(max(df[[6]]$time)==df[[6]]$time))
 indexb <- length(df[[6]]$time)
+lengelonlat <- 89*49
 
-# persistence
-df[[6]]$aldis_bin_pers <- c(rep(0, 89*49), df[[6]]$aldis_bin[-c(indexa:indexb)])
-df[[12]]$aldis_bin_pers <- c(rep(0, 89*49), df[[12]]$aldis_bin[-c(indexa:indexb)])
-df[[18]]$aldis_bin_pers <- c(rep(0, 89*49), df[[18]]$aldis_bin[-c(indexa:indexb)])
-df[[24]]$aldis_bin_pers <- c(rep(0, 89*49), df[[24]]$aldis_bin[-c(indexa:indexb)])
-
-TS_pers <- c(
-  TS_calc(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers),
-  TS_calc(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers),
-  TS_calc(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers),
-  TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers)
-)
-
-# persistence 2
-df[[6]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[6]]$aldis_bin[-c((indexa-89*49):indexb)])
-df[[12]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[12]]$aldis_bin[-c((indexa-89*49):indexb)])
-df[[18]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[18]]$aldis_bin[-c((indexa-89*49):indexb)])
-df[[24]]$aldis_bin_pers2 <- c(rep(0, 2*89*49), df[[24]]$aldis_bin[-c((indexa-89*49):indexb)])
-
-TS_pers2 <- c(
-  TS_calc(df[[6]]$aldis_bin, df[[6]]$aldis_bin_pers2),
-  TS_calc(df[[12]]$aldis_bin, df[[12]]$aldis_bin_pers2),
-  TS_calc(df[[18]]$aldis_bin, df[[18]]$aldis_bin_pers2),
-  TS_calc(df[[24]]$aldis_bin, df[[24]]$aldis_bin_pers2)
-)
+for (j in days) {
+  for (i in leadtimes) {
+    cat(i+24*j,"\n")
+    
+    df[[i]][[sprintf("aldis_bin_pers_%02d", i+24*j)]] <-
+      c(rep(0, (j+1)*lengelonlat), df[[i]]$aldis_bin[-c((indexa-j*lengelonlat):indexb)])
+  }
+}
 
 gc()
+
 
 # simple GAM
 
@@ -208,14 +195,13 @@ gc()
 # with cluster = cl
 # 1.05 mins
 
-for (i in leadtimes) {
-  # i <- 6
-  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
-}
+#for (i in leadtimes) {
+#  # i <- 6
+#  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
+#}
 
-lenge <- length(df[[i]]$aldis_bin)
-#cv_vector <- sample(lenge)
-#cv_vector_
+#lenge <- length(df[[i]]$aldis_bin)
+
 
 
 
@@ -238,6 +224,52 @@ lenge <- length(df[[i]]$aldis_bin)
 
 
 #which(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]==a)
+gc()
+library("Cairo")
+
+for (j in days) {
+  for (i in leadtimes) {
+    # j <- 0
+    # i <- 18
+    Model_alldata <- list()
+    Model_alldata[[i+24*j]] <- readRDS(file.path(ptd, sprintf("Model_%s_test_leadtime_%02d.rds", "BAM", i+24*j)))
+    
+    
+    # save plot
+    png(filename = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)), width = 1500, height = 1500)
+    par(mfrow=c(4,3))
+    # plot effects
+    #plot.gam()
+    plot(Model_alldata[[i+24*j]], rug = TRUE, pages = 1) # , all.terms = TRUE
+    dev.off()
+    
+    
+    
+    plot(Model_alldata[[i+24*j]])
+    dev.off()
+    
+    
+    a <- plot(Model_alldata[[i+24*j]])
+    save_stat(a, file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)))
+    
+    
+    CairoPNG(file = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)),
+             width = 3000, height = 2000, res = 150)
+    par(mfrow=c(4,3))
+    plot(Model_alldata[[i+24*j]], rug = TRUE, pages = 1)
+    dev.off()
+    
+    
+    
+    
+    rm(Model_alldata)
+    gc()
+    
+  }
+  
+}
+
+
 
 
 
@@ -365,33 +397,64 @@ for (i in leadtimes) {
 
 
 
-strip_glm <- function(cm) {
-  cm$y = c()
-  cm$model = c()
-  
-  cm$residuals = c()
-  cm$fitted.values = c()
-  cm$effects = c()
-  cm$qr$qr = c()  
-  cm$linear.predictors = c()
-  cm$weights = c()
-  cm$prior.weights = c()
-  cm$data = c()
-  
-  
-  cm$family$variance = c()
-  cm$family$dev.resids = c()
-  cm$family$aic = c()
-  cm$family$validmu = c()
-  cm$family$simulate = c()
-  attr(cm$terms,".Environment") = c()
-  attr(cm$formula,".Environment") = c()
-  
-  return(cm)
+#strip_glm <- function(cm) {
+#  cm$y = c()
+#  cm$model = c()
+#  
+#  cm$residuals = c()
+#  cm$fitted.values = c()
+#  cm$effects = c()
+#  cm$qr$qr = c()  
+#  cm$linear.predictors = c()
+#  cm$weights = c()
+#  cm$prior.weights = c()
+#  cm$data = c()
+#  
+#  
+#  cm$family$variance = c()
+#  cm$family$dev.resids = c()
+#  cm$family$aic = c()
+#  cm$family$validmu = c()
+#  cm$family$simulate = c()
+#  attr(cm$terms,".Environment") = c()
+#  attr(cm$formula,".Environment") = c()
+#  
+#  return(cm)
+#}
+
+#Model_GLM_leadtime_06 <- strip_glm(Model_GLM_leadtime_06)
+#saveRDS(Model_GLM_leadtime_06, file.path(ptd, "testmodel.rds"))
+
+
+
+
+
+
+ptd <- file.path("C:", "Data", "Uni", "Masterarbeit", "data")
+ptp <- file.path("C:", "Data", "Uni", "Masterarbeit", "plots")
+
+
+# Read in all merge_data.R files
+leadtimes <- c(6, 12, 18, 24)
+
+df <- list()
+
+for (i in leadtimes) {
+  #leadtim <- 6
+  fp <- file.path(ptd, "MERGED",
+                  sprintf("EC_ALD_MOD_%02d.rds", i))
+  df[[i]] <- readRDS(fp)
 }
 
-Model_GLM_leadtime_06 <- strip_glm(Model_GLM_leadtime_06)
-saveRDS(Model_GLM_leadtime_06, file.path(ptd, "testmodel.rds"))
+days <- seq(0,2)
+
+gc()
+
+
+#for (i in leadtimes) {
+#  df[[i]]$aldis_bin_pers <- NULL
+#  df[[i]]$aldis_bin_pers2 <- NULL
+#}
 
 
 K <- 7
@@ -425,7 +488,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
   t <- list()
   
   for (i in leadtimes) {
-    # i <- 6
+    # i <- 18
     lenge <- length(df[[i]]$aldis_bin)
     df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
     
@@ -449,9 +512,17 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
       # Add new predictors of yday
       
       if (fun_name == "bam") {
-        formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
-        s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
-        s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
+        
+        df[[i]][[sprintf("litota_fac_%02d", i+24*j)]] <- as.factor(df[[i]][[sprintf("litota_bin_%02d", i+24*j)]])
+        
+        #formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
+        #s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
+        #s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
+        #                             i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
+        
+        formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_fac_%02d, k = 5, bs = 'cr') +
+        s(yday, by = litota_fac_%02d, k = 12, bs = 'cc') + litota_fac_%02d  +
+        s(longitude, by = litota_fac_%02d, bs = 'cr') + s(latitude, by = litota_fac_%02d, bs = 'cr')",
                                      i+24*j, i+24*j, i+24*j, i+24*j, i+24*j))
         
         print(formel)
@@ -521,11 +592,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
       # function(modelstats, k, measurments, predictions_bin, predictions, model)
       cat("Calculating statistics", "\n")
       Modelstats_alldata <- stats(Modelstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)
-      #if (fun_name == "bam") {
-      #  GAMstats_alldata <- stats(GAMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
-      #if (fun_name == "glm") {
-      #  GLMstats_alldata <- stats(GLMstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], pred_Model)}
-
+      
       
       # Save model as .rds file
       if (save == TRUE) {
@@ -665,9 +732,11 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
     }
     
     saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
+    df[[i]] <- NA
+    gc()
   }
-
-
+  
+  
   
   row.names(Modelstats_alldata) <- Modelstats_alldata$k
   
@@ -710,7 +779,9 @@ sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]])
 sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] - df[[i]][[sprintf("pred_%s%02d_num_bin_new", "BAM", i+24*j)]])
 
 
-
+# add predictions of BAM and GLM
+addbam <- FALSE
+addglm <- FALSE
 gc()
 for (i in leadtimes) {
   for (j in days) {
@@ -719,31 +790,35 @@ for (i in leadtimes) {
     lenge <- length(df[[i]]$aldis_bin)
     
     # BAM
-    BAM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
-    predBAM <- predict(BAM, type = "response")
-    df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] <- predBAM
-    
-    a <- quantile(predBAM,
-                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
-                  names = FALSE, type = 5)
-    df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- NA #[1:lenge]
-    df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- ifelse(predBAM>a, 1, 0)
-    
-    
+    if (addbam == TRUE) {
+      BAM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+      predBAM <- predict(BAM, type = "response")
+      df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] <- predBAM
+      
+      a <- quantile(predBAM,
+                    (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                    names = FALSE, type = 5)
+      df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- NA #[1:lenge]
+      df[[i]][[sprintf("pred_%s%02d_bin", "BAM", i+24*j)]] <- ifelse(predBAM>a, 1, 0)
+      
+      rm(BAM, predBAM, a)
+    }
     
     # GLM
-    GLM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "GLM", i+24*j)))
-    predGLM <- predict(GLM, type = "response")
-    df[[i]][[sprintf("pred_%s%02d_num_bin", "GLM", i+24*j)]] <- predGLM
+    if (addglm == TRUE) {
+      GLM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "GLM", i+24*j)))
+      predGLM <- predict(GLM, type = "response")
+      df[[i]][[sprintf("pred_%s%02d_num_bin", "GLM", i+24*j)]] <- predGLM
+      
+      a <- quantile(predGLM,
+                    (lenge - sum(df[[i]]$aldis_bin))/lenge,
+                    names = FALSE, type = 5)
+      df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- NA #[1:lenge]
+      df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- ifelse(predGLM>a, 1, 0)
+      
+      rm(GLM, predGLM, a)
+    }
     
-    a <- quantile(predGLM,
-                  (lenge - sum(df[[i]]$aldis_bin))/lenge,
-                  names = FALSE, type = 5)
-    df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- NA #[1:lenge]
-    df[[i]][[sprintf("pred_%s%02d_bin", "GLM", i+24*j)]] <- ifelse(predGLM>a, 1, 0)
-    
-    
-    rm(GLM, predGLM, BAM, predBAM)
     gc()
   }
   saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
@@ -753,29 +828,6 @@ for (i in leadtimes) {
 
 
 
-
-
-mt<- list()
-mt[[1]] <- 1
-
-mt[[2]] <- 2
-mt[[3]] <- 3
-
-mt[[2]] <- NA
-
-
-add <- function(mt) {
-  mt[["asdf2"]] <- 5
-}
-
-add(mt)
-
-
-mt[["asdf"]] <- 5
-mt[["asdf2"]] <- 5
-
-mt[c(1,2)]
-mt2 <- mt[c("asdf", "asdf2")]
 
 
 
@@ -806,18 +858,18 @@ allstatsGAM <- readRDS(file.path(ptd, "allstatsGAM.rds"))
 allstatsGLM <- readRDS(file.path(ptd, "allstatsGLM.rds"))
 
 
-Model_name <- "GLM"
-Modelstats_alldata <- data.frame()
-for (i in leadtimes) {
-  for (j in days) {
-    
-    #i <- 6
-    #j <- 0
-    
-    Modelstats_alldata <- stats(Modelstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], df[[i]][[sprintf("pred_%s%02d_num_bin", Model_name, i+24*j)]])
-    
-  }
-}
+#Model_name <- "GLM"
+#Modelstats_alldata <- data.frame()
+#for (i in leadtimes) {
+#  for (j in days) {
+#    
+#    #i <- 6
+#    #j <- 0
+#    
+#    Modelstats_alldata <- stats(Modelstats_alldata, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("pred_%s%02d_bin", Model_name, i+24*j)]], df[[i]][[sprintf("pred_%s%02d_num_bin", Model_name, i+24*j)]])
+#    
+#  }
+#}
 
 
 # RMSE, AUC, BS plots -----------------------------------------------------
@@ -828,6 +880,7 @@ for (i in leadtimes) {
 
 GAMMittel <- data.frame()
 GLMMittel <- data.frame()
+
 rownames <- c()
 for (j in days) {
   for (i in leadtimes) {
@@ -860,7 +913,7 @@ for (j in days) {
     #j <- 0
     
     EC <- stats(EC, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("litota_bin_%02d", i+24*j)]], df[[i]][[sprintf("litota_bin_%02d", i+24*j)]] )
-    #pers <- stats(pers, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("litota_bin_%02d", i+24*j)]], df[[i]][[sprintf("litota_bin_%02d", i+24*j)]] )
+    pers <- stats(pers, i+24*j, df[[i]]$aldis_bin, df[[i]][[sprintf("aldis_bin_pers_%02d", i+24*j)]], df[[i]][[sprintf("aldis_bin_pers_%02d", i+24*j)]] )
   }
 }
 
@@ -871,20 +924,30 @@ al <- 1
 colr <- hue_pal()(4)
 text_size <- 17
 
+#library("ggrepel")
+#library("ggpp")
+
 for (s in c("RMSE", "BS", "AUC")) {
   #score <- s
   sdname <- sprintf("SD%s", s)
+  stitel <- ifelse(s=="BS", "Brier score", s)
   
   stats_df <- data.frame(
     expand.grid(leadtimes = seq(6, 72, 6),
                 model = c("ECMWF", "GAM", "GLM")),
-    score = c(EC[[s]], GAMMittel[[s]], GLMMittel[[s]])#,
-    #sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]])
+    score = c(EC[[s]], GAMMittel[[s]], GLMMittel[[s]]),
+    sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]])
     )
   maxscore <- max(stats_df$score)
   nhalfsteps <- 14
   halfstep <- maxscore/nhalfsteps
-  minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep, 0, maxscore)(c(0, stats_df$score))
+  minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(0, maxscore))
+  delta <- 0
+  while (max(minorbreaks) <= maxscore) {
+    delta <- delta + 1/1000
+    minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(0, maxscore+delta*halfstep))
+    cat(maxscore+delta*halfstep,"\n")
+  }
   breaks <- minorbreaks[seq(1, length(minorbreaks), 2)]
   #cat(minorbreaks, "\n")
   #cat(breaks, "\n")
@@ -893,10 +956,13 @@ for (s in c("RMSE", "BS", "AUC")) {
   
   Model_stats_plot <- ggplot(data = stats_df, aes(x = leadtimes, y = score, color = model)) +
     geom_line(linewidth = lw, alpha = al) +
-    #geom_errorbar(aes(ymin = score - sd, ymax = score + sd), width = .7#,
-    #              #position = position_dodge(0.05)
-    #              ) +
-    scale_color_manual(name = "",
+    geom_errorbar(aes(ymin = score - sd, ymax = score + sd,  group = model), width = 2, #color = "red",
+                  #position = position_nudge(x = 1)
+                  #position = position_nudge_center()
+                  position = position_dodge(width = 2)
+                  #position = "jitter"
+                  ) +
+    scale_color_manual(name = "Models",
                        #breaks = c("ya", "y1", "y2", "y3"),
                        values = c("ECMWF" = colr[2],
                                   "GAM" = colr[3],
@@ -911,13 +977,13 @@ for (s in c("RMSE", "BS", "AUC")) {
                        labels = ~ sprintf("%02d", .x),
                        limits = c(6, 72),
                        expand = c(0, 0) ) +
-    scale_y_continuous(name = s,
+    scale_y_continuous(name = stitel,
                        position = "left",
                        breaks = breaks, #ggplot_breaks(limits = c(0, maxscore), N = 7, max_breaks = 10, include_bounds = FALSE), #get_breaks(n = 7, by = step, from = 0),
                        minor_breaks = minorbreaks, #ggplot_breaks(limits = c(0, maxscore), N = 14, max_breaks = 20, include_bounds = FALSE),# get_breaks(n = 14, by = halfstep, from = 0), #seq(0, max(CSI)+0.02, 0.02),
-                       limits = c(0, max(c(breaks, minorbreaks))), # max(CSI)
+                       limits = c(0, max(minorbreaks)), # max(CSI)
                        expand = c(0, 0) ) +
-    labs(title = sprintf("%s for all 12 leadtimes", score)) +
+    labs(title = sprintf("%s for all 12 leadtimes", stitel)) +
     theme(legend.position = "right",
           plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
@@ -933,7 +999,7 @@ for (s in c("RMSE", "BS", "AUC")) {
           panel.grid.minor.x = element_line(color = NA_character_)
     )
   
-  save_stat(Model_stats_plot, file.path(ptp, sprintf("Models_%ssd.svg", s)), width = 7)
+  save_stat(Model_stats_plot, file.path(ptp, sprintf("Models_%s.svg", s)), width = 7)
   
 }
 
@@ -1339,11 +1405,13 @@ al <- 1
 colr <- hue_pal()(4)
 text_size <- 17
 
+#pers_TS <- pers$TS[1:8]
+
 
 CSI_df <- data.frame(
   expand.grid(leadtimes = leadtimes,
-              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day", "BAM +0 day")),#, "GLM +0 day")),
-  CSI = c(CSI, TS_pers, TS_pers2, BAMstats$TS))#, GLMstats$TS))#, TS_BAM[[6]], TS_BAM[[12]], TS_BAM[[18]], TS_BAM[[24]]))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
+              days = c("+0 day", "+1 day", "+2 day", "persistence +0 day", "persistence +1 day")),#, "BAM +0 day")),#, "GLM +0 day")),
+  CSI = c(CSI, pers$TS[1:4], pers$TS[5:8]))#, GAMMittel[["TS"]][1:4]))#, GLMstats$TS))#, TS_BAM[[6]], TS_BAM[[12]], TS_BAM[[18]], TS_BAM[[24]]))  # leadtimes = rep(leadtimes, 3), days = rep(c("Day 0", "Day 1", "Day 2"), 4)
 
 CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
   geom_line(linewidth = lw, alpha = al) +
@@ -1353,8 +1421,8 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
                                 "+1 day" = colr[3],
                                 "+2 day" = colr[4],
                                 "persistence +0 day" = colr[1],
-                                "persistence +1 day" = "pink",
-                                "BAM +0 day" = "darkgreen"#,
+                                "persistence +1 day" = "pink"#,
+                                #"BAM +0 day" = "darkgreen"#,
                                 #"GLM +0 day" = "green"
                                 )) +
   scale_x_continuous(name = "Time of day (UTC)",
@@ -1386,7 +1454,7 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
 
 #CSI_plot
 
-save_stat(CSI_plot, file.path(ptp, "TS_quantile_binary_with_Le.svg"), width = 7)
+save_stat(CSI_plot, file.path(ptp, "TS.svg"), width = 7)
 
 
 
