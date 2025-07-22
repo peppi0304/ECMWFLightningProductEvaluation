@@ -11,8 +11,8 @@ library("sf")
 
 srtm_map <- function(ptd) {
   # SRTM load ---------------------------------------------------------------
-  if (file.exists(file.path(ptd, "srtm.rds"))) {
-    r <- readRDS(file.path(ptd, "srtm.rds"))
+  if (file.exists(file.path(ptd, "srtm_map.rds"))) {
+    r <- readRDS(file.path(ptd, "srtm_map.rds"))
     return(r)
     
   } else {
@@ -60,44 +60,52 @@ srtm_map <- function(ptd) {
 
 srtm_data <- function(ptd) {
   
-  pttopo <- file.path(ptd, "topo")
+  if (file.exists(file.path(ptd, "srtm_data.rds"))) {
+    r <- readRDS(file.path(ptd, "srtm_data.rds"))
+    return(r)
+    
+  } else {
+    pttopo <- file.path(ptd, "topo")
+    
+    srtm <- elevation_3s(lon = 8, lat = 48, pttopo)
+    srtm2 <- elevation_3s(lon = 12, lat = 48, pttopo)
+    srtm3 <- elevation_3s(lon = 17, lat = 48, pttopo)
+    
+    #Mosaic/merge srtm tiles
+    srtmmosaic <- merge(srtm, srtm2 , srtm3)
+    
+    # see which max min coordinates are available before crop
+    #rtest <- as.data.frame(srtmmosaic, xy = TRUE)
+    #summary(rtest)
+    
+    # Crop to grid extent
+    e <- as(extent(8.05, 16.95, 45.05, 49.95), 'SpatialPolygons')
+    crs(e) <- "+proj=longlat +datum=WGS84 +no_defs"
+    r <- crop(srtmmosaic, e)
+    
+    r <- as.data.frame(r, xy = TRUE)
+    
+    #sum(is.na(r$srtm_38_03)) # 0
+    #sum(r$srtm_38_03<0) # 295899
+    #length(r$x) # 61549770
+    
+    #r <- na.omit(r)
+    
+    r$srtm_38_03[r$srtm_38_03<0] <- 0
+    
+    # 30 arcseconds and 3 arc seconds
+    # 4.9*60*2*8.9*60*2
+    # 4.9*60*20*8.9*60*20
+    
+    r$layer <- r$srtm_38_03
+    r <- subset(r, select = -c(srtm_38_03))
+    
+    
+    saveRDS(r, file.path(ptd, "srtm2.rds"))
+    
+    return(r)
+  }
   
-  srtm <- elevation_3s(lon = 8, lat = 48, pttopo)
-  srtm2 <- elevation_3s(lon = 12, lat = 48, pttopo)
-  srtm3 <- elevation_3s(lon = 17, lat = 48, pttopo)
   
-  #Mosaic/merge srtm tiles
-  srtmmosaic <- merge(srtm, srtm2 , srtm3)
-  
-  # see which max min coordinates are available before crop
-  #rtest <- as.data.frame(srtmmosaic, xy = TRUE)
-  #summary(rtest)
-  
-  # Crop to grid extent
-  e <- as(extent(8.05, 16.95, 45.05, 49.95), 'SpatialPolygons')
-  crs(e) <- "+proj=longlat +datum=WGS84 +no_defs"
-  r <- crop(srtmmosaic, e)
-  
-  r <- as.data.frame(r, xy = TRUE)
-  
-  #sum(is.na(r$srtm_38_03)) # 0
-  #sum(r$srtm_38_03<0) # 295899
-  #length(r$x) # 61549770
-  
-  #r <- na.omit(r)
-  
-  r$srtm_38_03[r$srtm_38_03<0] <- 0
-  
-  # 30 arcseconds and 3 arc seconds
-  # 4.9*60*2*8.9*60*2
-  # 4.9*60*20*8.9*60*20
-  
-  r$layer <- r$srtm_38_03
-  r <- subset(r, select = -c(srtm_38_03))
-  
-  
-  saveRDS(r, file.path(ptd, "srtm2.rds"))
-  
-  return(r)
 }
 

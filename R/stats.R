@@ -163,106 +163,256 @@ for (j in days) {
 gc()
 
 
-# simple GAM
+
+# Testplots for leadtime 54 -----------------------------------------------
 
 
-#library("parallel")
-#nc <- detectCores()/2
-#nc <- 8
-#cl <- makeCluster(nc)
+save_stat2 <- function(plt, ptp, bg = "#FFFFFF", width = 7, height = 5) {
+  # png
+  png(paste(substr(ptp, 1, nchar(ptp)-3), "png", sep = ""), bg = bg, 
+      width = width, height = height, units = "in", res = 150)
+  print(plt)
+  dev.off()
+}
+
+datevec <- as.POSIXct(seq(as.Date("2019-01-01"), to = as.Date("2022-12-31"), by = "day"))
+
+datevec <- as.POSIXct(seq(strptime("2019-01-01 06:00:00", format = "%Y-%m-%d %H:%M:%S", tz = "UTC"),
+                          to = strptime("2022-12-31 06:00:00", format = "%Y-%m-%d %H:%M:%S", tz = "UTC"),
+                          by = "day"))
+#dateseq <- seq(5, 95) # 365
+#datevec <- datevec[c(dateseq, dateseq+365+1, dateseq+2*365+1, dateseq+3*365+1)]
 
 
-# GAM
-
-# bam
-#, discrete = TRUE, nthreads = 8
-# 3.9 seconds
-# 2.3 seconds prediction
-
-#, cluster = cl nc <- 8
-# 13 seconds
-# 7.8 seconds prediction
-# 8.5 seconds with no cluster prediction
-
-# gam
-# 40 seconds
-# 34 seconds prediction
-# 
-
-
-# binomial model
-
-# with cluster = cl
-# 1.05 mins
-
-#for (i in leadtimes) {
-#  # i <- 6
-#  df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
-#}
-
-#lenge <- length(df[[i]]$aldis_bin)
+#365+3*365
+#max(c(dateseq, dateseq+365+1, dateseq+2*365+1, dateseq+3*365+1))
 
 
 
+for (t in 1:length(datevec)) {
+  # t <- 50
+  
+  df_plot <- df[[6]][df[[6]]$time==datevec[t],]
+  
+  x <- df_plot
+  #i <- 54
+  
+  raster_hjust = 1/2 # d_long <- 0.05
+  raster_vjust = 1/2
+  A <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = .data[["aldis_bin"]]),
+                hjust = raster_hjust, vjust = raster_vjust)
+  
+  E0 <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = .data[[sprintf("litota_bin_%02d", 6)]]),
+                hjust = raster_hjust, vjust = raster_vjust)
+  
+  E1 <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = .data[[sprintf("litota_bin_%02d", 30)]]),
+                hjust = raster_hjust, vjust = raster_vjust)
+  
+  E2 <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = .data[[sprintf("litota_bin_%02d", 54)]]),
+                hjust = raster_hjust, vjust = raster_vjust)
+  #E
+  #as.Date(datevec[t])
+  
+  E <- ggarrange(A, E0, E1, E2, nrow = 1)
+  
+  save_stat2(E, file.path(ptp, sprintf("Daily binary Aldis and EC 3 days %s.svg", as.Date(datevec[t]))), width = 20)
+}
 
-#mydf <- data.frame("samples"=mydf[sample(1:nrow(20)),])
-#mydf <- mydf %>% separate(samples,into = c("Root","Repeat"),
-#                          remove = FALSE, sep = "_")
-
-#Roots <- unique(mydf$Root)
-#group1_number <- ceiling(0.9 * length(Roots)) 
-
-#for(i in 1:10) {
-#  Group1 <- sample(Roots, group1_number)
-#  ColName <- paste0("FOLD",i)
-#  mydf[[ColName]] <- ifelse(mydf$Root %in% Group1, "Train","Test")
-#}
 
 
 
 
+# GAM Model effects -------------------------------------------------------
 
+
+
+
+df <- list()
+i <- 6
+
+fp <- file.path(ptd, "MERGED",
+                sprintf("EC_ALD_%02dh_to_%02dh.rds", (i -6), i))
+df[[i]] <- readRDS(fp)
+
+
+EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
+EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
+
+sum(is.na(EC_ALD_MOD_06$litota_bin_54)) # 0
+
+plot()
+
+sum(EC_ALD_MOD_06$litota_bin_54<10^(-3) & EC_ALD_MOD_06$litota_bin_54!=0)
+
+
+sum(EC_ALD_MOD_06$litota_bin_54==0) + sum(EC_ALD_MOD_06$litota_bin_54==1)
+sum(EC_ALD_MOD_06$litota_bin_54==1)
+length(EC_ALD_MOD_06$litota_bin_54)
+length(EC_ALD_MOD_06$litota_bin_06)
+
+summary
 
 #which(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]==a)
 gc()
 library("Cairo")
+library("mgcv")
+
 
 for (j in days) {
   for (i in leadtimes) {
-    # j <- 0
-    # i <- 18
-    Model_alldata <- list()
-    Model_alldata[[i+24*j]] <- readRDS(file.path(ptd, sprintf("Model_%s_test_leadtime_%02d.rds", "BAM", i+24*j)))
+    # j <- 2
+    # i <- 6
+    #Model_alldata <- list()
+    #Model_alldata[[i+24*j]] <- readRDS(file.path(ptd, sprintf("Model_%s_test_leadtime_%02d.rds", "BAM", i+24*j)))
     
+    Model_alldata <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+    cat("Lead time", i+24*j, "\n")
+    
+    Model_alldatanew <- readRDS(file.path(ptd, sprintf("Modelnew_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+    
+    Model_alldatanewreplaced30 <- readRDS(file.path(ptd, sprintf("Modelnewreplaced30_%s_leadtime_%02d.rds", Model_name, i+24*j)))
+    
+    Model_alldatanew2 <- readRDS(file.path(ptd, sprintf("Modelnew2_%s_leadtime_%02d.rds", Model_name, i+24*j)))
     
     # save plot
-    png(filename = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)), width = 1500, height = 1500)
-    par(mfrow=c(4,3))
+    #png(filename = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)), width = 1000, height = 2000)
+    #par(mfrow=c(4,2))
     # plot effects
-    #plot.gam()
-    plot(Model_alldata[[i+24*j]], rug = TRUE, pages = 1) # , all.terms = TRUE
+    ##plot.gam()
+    #plot(Model_alldata, rug = TRUE, pages = 1) # , all.terms = TRUE
+    #dev.off()
+    
+    sum(Model_alldata$coefficients - Model_alldatanew$coefficients)
+    sum(Model_alldata$wt - Model_alldatanew$wt)
+    sum(Model_alldata$y - Model_alldatanew$y)
+    sum(Model_alldata$prior.weights - Model_alldatanew$prior.weights)
+    
+    
+    sum(Model_alldata$coefficients - Model_alldatanewreplaced30$coefficients)
+    sum(Model_alldata$wt - Model_alldatanewreplaced30$wt)
+    sum(Model_alldata$y - Model_alldatanewreplaced30$y)
+    sum(Model_alldata$prior.weights - Model_alldatanewreplaced30$prior.weights)
+    #plot(Model_alldata, residuals = TRUE)
+    #dev.off()
+    
+    # partial_effects <- predict.gam(Model_alldata, type = "terms")
+    
+    #, terms = "s(x1)"
+    #par(ask=F)
+    #devAskNewPage(ask = FALSE)
+    #
     dev.off()
+    a <- plot.gam(Model_alldatanew)#, rug = TRUE)#, pages = 1, residuals = TRUE)
+    
+    a <- plot.gam(Model_alldatanewreplaced30)#, rug = TRUE)#, pages = 1, residuals = TRUE)
+    
+    #save_stat(a[[1]], file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)))
+    p_obj <- list()
+    
+    #asdf <- effects(Model_alldata)
+
+    maxy <- c()
+    miny <- c()
+    for (e in 1:8) {
+      maxy <- max(c(maxy, a[[e]]$fit + a[[e]]$se))
+      miny <- min(c(miny, a[[e]]$fit - a[[e]]$se))
+    }
+    
+    
+    for (e in 1:8) {
+      #p_obj[[i]] <- a[[i]]
+      sm_df <- as.data.frame(a[[e]][c("x", "se", "fit")])
+      data_df <- as.data.frame(a[[e]][c("raw", "p.resid")])
+      
+      ## plot
+      p_obj[[e]] <- ggplot(sm_df, aes(x = x, y = fit)) +
+        #geom_rug(data = data_df, mapping = aes(x = raw, y = NULL),
+        #         sides = "b") +
+        #geom_point(data = data_df, mapping = aes(x = raw, y = p.resid)) +
+        geom_ribbon(aes(ymin = fit - se, ymax = fit + se, y = NULL),
+                    alpha = 0.3) +
+        geom_line() +
+        labs(x = a[[e]]$xlab, y = a[[e]]$ylab) +
+        scale_y_continuous(#name = "Lead time (hours)",
+                           #breaks = seq(6, 72, 6),
+                           #labels = ~ sprintf("%02d", .x),
+                           limits = c(miny, maxy),
+                           expand = c(0, 0) )
+    }
+    
+    
+    #p_obj[[2]]
+    
+    
+    plot_heights <- 2#c(0.080, 1, 1)
+    plot_width <- 3#3.7 #4.9 3.4
+    label_x_indent <- c(rep(c(0,0,0),3)) #0.11 0.035 0.022
+    label_y_indent <- 1.02
+    
+    text_size <- 17
+    color_bg <- "#FFFFFF"
+    effects <- ggarrange(p_obj[[1]], p_obj[[2]],
+                         p_obj[[3]], p_obj[[4]],
+                         p_obj[[5]], p_obj[[6]],
+                         p_obj[[7]], p_obj[[8]],
+                    labels = c("", "",
+                               "", "",
+                               "", "",
+                               "", "",
+                               "", ""),
+                    font.label = list(size = text_size, color = "black",
+                                      face = "bold", family = NULL),
+                    nrow = 4, ncol = 2,
+                    heights = plot_heights,
+                    widths = plot_width, #c(plot_width, 1, plot_width, 0.2),
+                    legend = "none",
+                    label.x = label_x_indent, label.y = label_y_indent,
+                    hjust = 0, vjust = 0#, font.label = list(size = text_size)
+    ) #+
+    #theme(plot.margin = margin(0,0,0,0, "mm"))
+    
+    
+    # Add title to figure
+    #AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
+    #                                          face = "bold", size = text_size))
+    
+    k <- 1.5
+    # Save the plot
+    save_stat(effects, file.path(ptp, sprintf("Effects_%02d.svg", i+24*j)), width = 6*k, height = 8*k, bg = color_bg)
     
     
     
-    plot(Model_alldata[[i+24*j]])
-    dev.off()
     
     
-    a <- plot(Model_alldata[[i+24*j]])
-    save_stat(a, file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)))
+    #a <- plot(Model_alldata, rug = TRUE, pages = 1)
+    
+    #CairoPNG(file = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)),
+    #         width = 1000, height = 2000, res = 150)
+    #par(mfrow=c(4,2))
+    #a[[1]]
+    #a[[2]]
+    #a[[3]]
+    #a[[4]]
+    #a[[5]]
+    #a[[6]]
+    #a[[7]]
+    #a[[8]]
+    #dev.off()
     
     
-    CairoPNG(file = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)),
-             width = 3000, height = 2000, res = 150)
-    par(mfrow=c(4,3))
-    plot(Model_alldata[[i+24*j]], rug = TRUE, pages = 1)
-    dev.off()
+    #CairoPNG(file = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)),
+    #         width = 1000, height = 2000, res = 150)
+    #par(mfrow=c(4,2))
+    #plot(Model_alldata, rug = TRUE, pages = 1)
+    #dev.off()
     
     
     
-    
-    rm(Model_alldata)
+    rm(Model_alldata, a, effects)
     gc()
     
   }
@@ -271,7 +421,9 @@ for (j in days) {
 
 
 
-
+Model_alldata |>
+  modelbased::estimate_relation(length = 50) |>
+  plot()
 
 
 
@@ -305,126 +457,11 @@ for (i in leadtimes) {
   print(summary(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]))
 }
 
-# no type
-#       Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-4.887e-03  5.159e-05  3.264e-03  7.635e-03  8.553e-03  2.328e-01 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0066927  0.0005487  0.0043843  0.0095823  0.0107408  0.1684540 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0146403  0.0005417  0.0111173  0.0336672  0.0412090  0.3464390 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0113655  0.0003583  0.0075318  0.0215283  0.0301833  0.3800044 
-
-
-# type = response
-#       Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-4.887e-03  5.159e-05  3.264e-03  7.635e-03  8.553e-03  2.328e-01 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0066927  0.0005487  0.0043843  0.0095823  0.0107408  0.1684540 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0146403  0.0005417  0.0111173  0.0336672  0.0412090  0.3464390 
-#Min.    1st Qu.     Median       Mean    3rd Qu.       Max. 
-#-0.0113655  0.0003583  0.0075318  0.0215283  0.0301833  0.3800044 
-
-
-
-#sum(df[[24]][[sprintf("pred_BAM%02d_num_bin", 24)]]<0)/6371421
-#[1] 0.234559
 
 
 
 
-# BAMstats
-#> round(BAMstats, 3)
-#leadtime....i...24...j    TS  MEAN  RMSE   AUC    BS
-#6                       6 0.136 0.008 0.084 0.871 0.007
-#12                     12 0.100 0.010 0.094 0.865 0.009
-#18                     18 0.208 0.034 0.166 0.888 0.027
-#24                     24 0.187 0.022 0.137 0.873 0.019
-#30                     30 0.130 0.008 0.084 0.866 0.007
-#36                     36 0.098 0.010 0.095 0.861 0.009
-#42                     42 0.198 0.034 0.167 0.882 0.028
-#48                     48 0.164 0.022 0.138 0.868 0.019
-#54                     54 0.124 0.008 0.084 0.863 0.007
-#60                     60 0.093 0.010 0.095 0.859 0.009
-#66                     66 0.187 0.034 0.168 0.878 0.028
-#72                     72 0.158 0.022 0.138 0.867 0.019
-
-
-
-#library("gamclass") # CVgam
-
-#gamcv <- list()
-
-#for (i in leadtimes) {
-#  t <- timer(
-#    gamcv[[i]] <- CVgam(formel, df[[i]], nfold = 5)
-#  )
-#  print(t) # 2.9 mins with nfold = 5
-  
-#}
-
-
-
-#for (i in leadtimes) {
-#  cat(i, gamcv[[i]]$cvscale, gamcv[[i]]$scale.gam, "\n",
-#      summary(gamcv[[i]]$fitted), "\n")
-#  
-#}
-
-
-#6 0.006966484 0.0069664 
-#-0.004989948 5.262752e-05 0.00326403 0.00763464 0.008557166 0.2334395 
-#12 0.008855168 0.008855072 
-#-0.006795573 0.0005476833 0.004382784 0.009582311 0.01074156 0.1690282 
-#18 0.02739652 0.02739621 
-#-0.01483049 0.0005374376 0.01111563 0.03366696 0.04121671 0.3470096 
-#24 0.01861003 0.01860978 
-#-0.01180505 0.0003570108 0.007540363 0.02152851 0.03019908 0.3808091 
-
-
-
-
-
-
-
-#glm() binomial
-# 19 seconds
-# 0.16 prediction
-
-# Make a simple GLM model
-# empty lists for model and prediction to calculate iterative
-
-
-
-#strip_glm <- function(cm) {
-#  cm$y = c()
-#  cm$model = c()
-#  
-#  cm$residuals = c()
-#  cm$fitted.values = c()
-#  cm$effects = c()
-#  cm$qr$qr = c()  
-#  cm$linear.predictors = c()
-#  cm$weights = c()
-#  cm$prior.weights = c()
-#  cm$data = c()
-#  
-#  
-#  cm$family$variance = c()
-#  cm$family$dev.resids = c()
-#  cm$family$aic = c()
-#  cm$family$validmu = c()
-#  cm$family$simulate = c()
-#  attr(cm$terms,".Environment") = c()
-#  attr(cm$formula,".Environment") = c()
-#  
-#  return(cm)
-#}
-
-#Model_GLM_leadtime_06 <- strip_glm(Model_GLM_leadtime_06)
-#saveRDS(Model_GLM_leadtime_06, file.path(ptd, "testmodel.rds"))
-
+# Load in data frame with previous model ----------------------------------
 
 
 
@@ -457,15 +494,18 @@ gc()
 #}
 
 
+
+# Model run function ------------------------------------------------------
+
+
+
 K <- 7
-save <- TRUE
+save <- FALSE
 # fun_name <- "glm"
 fun_name <- "bam"
 nc <- 8
 
-
 gc()
-
 
 
 model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, save = FALSE)
@@ -488,7 +528,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
   t <- list()
   
   for (i in leadtimes) {
-    # i <- 18
+    # i <- 6
     lenge <- length(df[[i]]$aldis_bin)
     df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
     
@@ -503,7 +543,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
     
     for (j in days) {
       n <- n + 1
-      # j <- 0
+      # j <- 2
       # add emtpy data.frame
       Model_alldata <- list()
       #pred_Model <- list()
@@ -515,6 +555,8 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
         
         df[[i]][[sprintf("litota_fac_%02d", i+24*j)]] <- as.factor(df[[i]][[sprintf("litota_bin_%02d", i+24*j)]])
         
+        # df[[6]][["litota_fac_54"]] <- as.factor(df[[i]][[sprintf("litota_bin_%02d", 30)]])
+        # 
         #formel <- as.formula(sprintf("aldis_bin ~ s(height, by = litota_bin_%02d, k = 5, bs = 'cr') +
         #s(yday, by = litota_bin_%02d, k = 12, bs = 'cc') + litota_bin_%02d +
         #s(longitude, by = litota_bin_%02d, bs = 'cr') + s(latitude, by = litota_bin_%02d, bs = 'cr')",
@@ -760,6 +802,10 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
 
 
 
+# Add predictions to data frame manually ----------------------------------
+
+
+
 
 i <- 18
 j <- 0
@@ -829,6 +875,7 @@ for (i in leadtimes) {
 
 
 
+# Add predictions to data frame via the model_run function ----------------
 
 
 K <- 7
@@ -848,6 +895,16 @@ allstatsGLM <- GLM[c("GLMstats_alldata", "Modelstats")]
 df <- GLM["df"]
 
 
+
+# Read in finished data frame with models ---------------------------------
+
+ptd <- file.path("C:", "Data", "Uni", "Masterarbeit", "data")
+ptp <- file.path("C:", "Data", "Uni", "Masterarbeit", "plots")
+
+
+# Read in all merge_data.R files
+leadtimes <- c(6, 12, 18, 24)
+days <- c(0, 1, 2)
 
 gc()
 df <- list()
@@ -927,16 +984,16 @@ text_size <- 17
 #library("ggrepel")
 #library("ggpp")
 
-for (s in c("RMSE", "BS", "AUC")) {
+for (s in c("BS", "AUC")) { # "RMSE", 
   #score <- s
   sdname <- sprintf("SD%s", s)
   stitel <- ifelse(s=="BS", "Brier score", s)
   
   stats_df <- data.frame(
     expand.grid(leadtimes = seq(6, 72, 6),
-                model = c("ECMWF", "GAM", "GLM")),
-    score = c(EC[[s]], GAMMittel[[s]], GLMMittel[[s]]),
-    sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]])
+                model = c("ECMWF", "GAM", "GLM", "Persistence")),
+    score = c(EC[[s]], GAMMittel[[s]], GLMMittel[[s]], pers[[s]]),
+    sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]], NA[1:12])
     )
   maxscore <- max(stats_df$score)
   nhalfsteps <- 14
@@ -966,8 +1023,8 @@ for (s in c("RMSE", "BS", "AUC")) {
                        #breaks = c("ya", "y1", "y2", "y3"),
                        values = c("ECMWF" = colr[2],
                                   "GAM" = colr[3],
-                                  "GLM" = colr[4]#,
-                                  #"persistence +0 day" = colr[1],
+                                  "GLM" = colr[4],
+                                  "Persistence" = colr[1]
                                   #"persistence +1 day" = "pink",
                                   #"BAM +0 day" = "darkgreen"#,
                                   #"GLM +0 day" = "green"
@@ -983,7 +1040,7 @@ for (s in c("RMSE", "BS", "AUC")) {
                        minor_breaks = minorbreaks, #ggplot_breaks(limits = c(0, maxscore), N = 14, max_breaks = 20, include_bounds = FALSE),# get_breaks(n = 14, by = halfstep, from = 0), #seq(0, max(CSI)+0.02, 0.02),
                        limits = c(0, max(minorbreaks)), # max(CSI)
                        expand = c(0, 0) ) +
-    labs(title = sprintf("%s for all 12 leadtimes", stitel)) +
+    labs(title = sprintf("%s for all 12 lead times", stitel)) +
     theme(legend.position = "right",
           plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
           text = element_text(size = text_size, color = "black"),
@@ -1006,74 +1063,17 @@ for (s in c("RMSE", "BS", "AUC")) {
 
 
 
+sum(df[[18]]$pred_BAM18_num_bin)
+sum(df[[18]]$pred_GLM18_num_bin)
+sum(df[[18]]$aldis_bin)
+
+summary(df[[18]]$aldis_bin)
+summary(df[[18]]$pred_BAM18_num_bin)
+summary(df[[18]]$pred_GLM18_num_bin)
 
 
-
-
-
-
-# With no pagefile stopped at leadtime 54. last glmcv took 5.17 mins
-# Same when with RAM at 6000 and such
-# print(object.size(GLM), units = "MB", standard = "SI") # 48 GB
-# print(object.size(df), units = "MB", standard = "SI")
-# 5657.8 MB
-# print(object.size(glmcv), units = "KB", standard = "SI")
-# 39.7 kB
-
-#> GLMstats
-#rmse   auc    bs
-#1 0.084 0.865 0.007
-#2 0.094 0.859 0.009
-#3 0.166 0.885 0.028
-#4 0.137 0.871 0.019
-
-# round(GLMstats, 3)
-#leadtime    TS  MEAN  RMSE   AUC    BS
-#1         6 0.129 0.008 0.084 0.865 0.007
-#2         6 0.129 0.008 0.084 0.865 0.007
-#3        12 0.095 0.010 0.094 0.859 0.009
-#4        18 0.203 0.034 0.166 0.885 0.028
-#5        24 0.185 0.022 0.137 0.871 0.019
-#6        30 0.128 0.008 0.084 0.860 0.007
-#7        36 0.096 0.010 0.095 0.855 0.009
-#8        42 0.194 0.034 0.167 0.880 0.028
-#9        48 0.162 0.022 0.138 0.866 0.019
-#10       54 0.121 0.008 0.084 0.857 0.007
-#11       60 0.089 0.010 0.095 0.851 0.009
-#12       66 0.184 0.034 0.168 0.875 0.028
-#13       72 0.155 0.022 0.138 0.865 0.019
-
-
-for (i in leadtimes) {
-  print(summary(df[[i]][[sprintf("pred_GLM%02d_bin", i)]]))
-}
-
-
-
-
-for (i in leadtimes) {
-  cat(i, glmcv[[i]]$delta, "\n")
-}
-
-#[1] 0.007014694 0.007014684
-#[1] 0.008893848 0.008893842
-#[1] 0.02751487 0.02751485
-#[1] 0.01868196 0.01868196
-
-#glmcv <- cv.glm(df[[18]], GLM[[18]], K = 10) # K = 5
-
-# für 24
-# glmcv
-#$call
-#cv.glm(data = df[[24]], glmfit = GLM[[24]], K = 10)
-
-#$K
-#[1] 10
-
-#$delta
-#[1] 0.01868203 0.01868202
-
-
+mean(df[[18]]$aldis_bin- df[[18]]$pred_BAM18_num_bin)
+mean(df[[18]]$aldis_bin- df[[18]]$pred_GLM18_num_bin)
 
 
 
@@ -1113,6 +1113,7 @@ summariser <- function(x) {
   return(dat)
 }
 
+
 dat <- list()
 
 for (i in leadtimes) {
@@ -1133,208 +1134,209 @@ timesteps <- 4*365+1
 
 for (i in leadtimes) {
   #i <- 6
-# x <- dat[[6]]
-x <- dat[[i]]
-
-# Read in polygon shape of countries for better orientation
-eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR",
-                "CNTR_RG_01M_2020_4326-polygon.shp")
-eu <- st_read(eu, quiet = TRUE)
-eu <- st_geometry(eu)
-sf_use_s2(FALSE)
-#st_crs(eu) <- 4326
-
-
-# Title of the legend
-legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
-
-# Several settings for the plots
-#sep <- 0 # Thickness of gridline #0.03 #.03
-rnd_sum <- 0
-text_size <- 17 #15 17
-color_bg <- "#FFFFFF" #"transparent" # #  "#FFFFFF" # "gray50"
-#color_grid <- NA # Gridline color #"gray50" # The lower the number the darker
-color_border <- "black"#"gray70"
-color_border_diff <- "gray30"
-color_na_value <- "orange"
-color_grid_breaks <- "gray30"
-color_grid_breaks_diff <- "gray70"
-height_legend <- 15/(length(6)-1)*7 # original used to be just 15 but then changed quants to just length 7 instead of 8
-width_border <- .5
-plot_margin_top <- 2
-plot_margin_right <- 4.5
-raster_hjust = 1/2 # d_long <- 0.05
-raster_vjust = 1/2 # d_lat <- -0.05
-#set_axis_title <- 0.77
-set_delta_x <- +0.9
-set_delta_y <- +.05
-set_yy <- c(49.75, 50.3) + set_delta_y
-set_sum_xxyy <- c(15.7, 15.7, set_yy) # xmin, xmax, ymin, ymax
-set_sum_unit <- quote("day"^-1)
-set_leadtime_xxyy1 <- c(10.3 + set_delta_x, 11.3 + set_delta_x, set_yy)
-set_leadtime_xxyy1_diff <- c(10.6 + set_delta_x, 11.6 + set_delta_x, set_yy)
-scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
-scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
-scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
-scale_limits_y <- c(min(x$latitude) - .05 - 10^-12, max(x$latitude) + .05 + 10^-12) # - 10^-12
-
-eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
-                    ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
-
-
-#col <- c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5])
-
-col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
-col <- col[c(5:1, 7, 9)] # technically here would only need col[c(5:1, 7)] when quants is 7 long
-#show_col(col)
-
-
-breaks <- c(0, 10^-6, quantile(c(x$aldis_bin),
+  # x <- dat[[6]]
+  x <- dat[[i]]
+  
+  # Read in polygon shape of countries for better orientation
+  eu <- file.path(ptd, "shp_files", "CNTR_RG_01M_2020_4326_no_FR",
+                  "CNTR_RG_01M_2020_4326-polygon.shp")
+  eu <- st_read(eu, quiet = TRUE)
+  eu <- st_geometry(eu)
+  sf_use_s2(FALSE)
+  #st_crs(eu) <- 4326
+  
+  
+  # Title of the legend
+  legend_title <- quote("flashes "*"(10 km)"^-2*" day"^-1)
+  
+  # Several settings for the plots
+  #sep <- 0 # Thickness of gridline #0.03 #.03
+  rnd_sum <- 0
+  text_size <- 17 #15 17
+  color_bg <- "#FFFFFF" #"transparent" # #  "#FFFFFF" # "gray50"
+  #color_grid <- NA # Gridline color #"gray50" # The lower the number the darker
+  color_border <- "black"#"gray70"
+  color_border_diff <- "gray30"
+  color_na_value <- "orange"
+  color_grid_breaks <- "gray30"
+  color_grid_breaks_diff <- "gray70"
+  height_legend <- 15/(length(6)-1)*7 # original used to be just 15 but then changed quants to just length 7 instead of 8
+  width_border <- .5
+  plot_margin_top <- 2
+  plot_margin_right <- 4.5
+  raster_hjust = 1/2 # d_long <- 0.05
+  raster_vjust = 1/2 # d_lat <- -0.05
+  #set_axis_title <- 0.77
+  set_delta_x <- +0.9
+  set_delta_y <- +.05
+  set_yy <- c(49.75, 50.3) + set_delta_y
+  set_sum_xxyy <- c(15.7, 15.7, set_yy) # xmin, xmax, ymin, ymax
+  set_sum_unit <- quote("day"^-1)
+  set_leadtime_xxyy1 <- c(10.3 + set_delta_x, 11.3 + set_delta_x, set_yy)
+  set_leadtime_xxyy1_diff <- c(10.6 + set_delta_x, 11.6 + set_delta_x, set_yy)
+  scale_breaks_x <- c(min(x$longitude), seq(9,16,1), max(x$longitude))
+  scale_breaks_y <- c(min(x$latitude), seq(46,49,1), max(x$latitude))
+  scale_limits_x <- c(min(x$longitude) - .05, max(x$longitude) + .05)
+  scale_limits_y <- c(min(x$latitude) - .05 - 10^-12, max(x$latitude) + .05 + 10^-12) # - 10^-12
+  
+  eu <- st_crop(eu, c(xmin = scale_limits_x[1], xmax = scale_limits_x[2],
+                      ymin = scale_limits_y[1], ymax = scale_limits_y[2]))
+  
+  
+  #col <- c("#FFFFFF", sequential_hcl(5, palette = "Purples 2", power = 0.6, rev = TRUE)[2:5])
+  
+  col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
+  col <- col[c(5:1, 7, 9)] # technically here would only need col[c(5:1, 7)] when quants is 7 long
+  #show_col(col)
+  
+  
+  breaks <- c(0, 10^-6, quantile(c(x$aldis_bin),
                                  #x[[sprintf("litota_bin_%02d", i)]],
                                  #x[[sprintf("pred_BAM%02d_num_bin", i)]]),
-                          probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5))
-
-breaks <- c(breaks, breaks[length(breaks)] + breaks[length(breaks)]-breaks[length(breaks)-1])
-breaks <- breaks/timesteps
-
-# Presets for plots
-
-
-set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
-                                palette = function(x) col, name = "%",
-                                breaks = breaks[-c(1,length(breaks))],
-                                limits = c(breaks[1], breaks[length(breaks)]),
-                                show.limits = TRUE, guide = "colorsteps",
-                                # labels function gets called two times because of show.limits = TRUE
-                                labels = ~decimal.align(format(round(.x*100, 1), nsmall = 1), ndec = 1),# ~ lab(.x, quants, breaks),
-                                na.value = color_na_value),
-                   geom_sf(data = eu, fill = NA, color = color_border,
-                           linewidth = width_border))
-
-set_scale <- list(scale_x_continuous(labels = ~ format(round(.x, 1)),
-                                     name = "",
-                                     breaks = scale_breaks_x,
-                                     limits = scale_limits_x, expand = c(0, 0)),
-                  scale_y_continuous(labels = ~ format(round(.x, 1)),
-                                     name = "",
-                                     breaks = scale_breaks_y,
-                                     limits = scale_limits_y, expand = c(0, 0)))
-
-set <- list(theme(legend.position = "right",
-                  plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
-                  text = element_text(size = text_size, color = "black"),
-                  panel.background = element_rect(fill = "transparent",
-                                                  color = NA_character_),
-                  panel.ontop = TRUE,
-                  
-                  panel.grid.major = element_line(color = color_grid_breaks),
-                  panel.border = element_rect(colour = color_grid_breaks,
-                                              fill = NA, linewidth = 0.5),
-                  #panel.border = element_rect(fill = "transparent",
-                  #                            colour = NA_character_),
-                  
-                  panel.grid.minor = element_blank(), # get rid of minor grid
-                  axis.text = element_text(color = "black"),
-                  #axis.title.x = element_text(hjust = set_axis_title)
-                  plot.background = element_rect(fill = "transparent",
-                                                 colour = NA_character_), # necessary to avoid drawing plot outline
-                  legend.background = element_rect(fill = "transparent",
-                                                   colour = NA_character_),
-                  legend.box.background = element_rect(fill = "transparent",
-                                                       colour = NA_character_)
-))
-
-
-
-# plots
-A <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = aldis_bin/timesteps),
-              hjust = raster_hjust, vjust = raster_vjust) +
-  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
-  set_relief +
-  #geom_shadow(data = r,
-  #            aes(x = x, y = y, z = layer), sun.angle = 60, alpha = 0.3, range = c(0, 1)) +
-  set_bin_sf +
-  set +
-  set_scale# +
+                                 probs = c(0.25, 0.5, 0.75, 1), names = FALSE, type = 5))
+  
+  breaks <- c(breaks, breaks[length(breaks)] + breaks[length(breaks)]-breaks[length(breaks)-1])
+  breaks <- breaks/timesteps
+  
+  # Presets for plots
+  
+  
+  set_bin_sf <- list(binned_scale(aesthetics = "fill", scale_name = "stepsn",
+                                  palette = function(x) col, name = "%",
+                                  breaks = breaks[-c(1,length(breaks))],
+                                  limits = c(breaks[1], breaks[length(breaks)]),
+                                  show.limits = TRUE, guide = "colorsteps",
+                                  # labels function gets called two times because of show.limits = TRUE
+                                  labels = ~decimal.align(format(round(.x*100, 1), nsmall = 1), ndec = 1),# ~ lab(.x, quants, breaks),
+                                  na.value = color_na_value),
+                     geom_sf(data = eu, fill = NA, color = color_border,
+                             linewidth = width_border))
+  
+  set_scale <- list(scale_x_continuous(labels = ~ format(round(.x, 1)),
+                                       name = "",
+                                       breaks = scale_breaks_x,
+                                       limits = scale_limits_x, expand = c(0, 0)),
+                    scale_y_continuous(labels = ~ format(round(.x, 1)),
+                                       name = "",
+                                       breaks = scale_breaks_y,
+                                       limits = scale_limits_y, expand = c(0, 0)))
+  
+  set <- list(theme(legend.position = "right",
+                    plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+                    text = element_text(size = text_size, color = "black"),
+                    panel.background = element_rect(fill = "transparent",
+                                                    color = NA_character_),
+                    panel.ontop = TRUE,
+                    
+                    panel.grid.major = element_line(color = color_grid_breaks),
+                    panel.border = element_rect(colour = color_grid_breaks,
+                                                fill = NA, linewidth = 0.5),
+                    #panel.border = element_rect(fill = "transparent",
+                    #                            colour = NA_character_),
+                    
+                    panel.grid.minor = element_blank(), # get rid of minor grid
+                    axis.text = element_text(color = "black"),
+                    #axis.title.x = element_text(hjust = set_axis_title)
+                    plot.background = element_rect(fill = "transparent",
+                                                   colour = NA_character_), # necessary to avoid drawing plot outline
+                    legend.background = element_rect(fill = "transparent",
+                                                     colour = NA_character_),
+                    legend.box.background = element_rect(fill = "transparent",
+                                                         colour = NA_character_)
+  ))
+  
+  
+  
+  # plots
+  A <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = aldis_bin/timesteps),
+                hjust = raster_hjust, vjust = raster_vjust) +
+    #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    set_relief +
+    #geom_shadow(data = r,
+    #            aes(x = x, y = y, z = layer), sun.angle = 60, alpha = 0.3, range = c(0, 1)) +
+    set_bin_sf +
+    set +
+    set_scale# +
   #set_sum_plots_A
-
-#A
-# 
-E <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("litota_bin_%02d", i)]]/timesteps),
-              hjust = raster_hjust, vjust = raster_vjust) +
-  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
-  set_relief +
-  set_bin_sf +
-  set +
-  set_scale
-
-G <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_BAM%02d_num_bin", i)]]/timesteps),
-              hjust = raster_hjust, vjust = raster_vjust) +
-  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
-  set_relief +
-  set_bin_sf +
-  set +
-  list(
-    scale_x_continuous(labels = ~ format(round(.x, 1)),
-                       name = "Longitude (°E)",
-                       breaks = scale_breaks_x,
-                       limits = scale_limits_x, expand = c(0, 0)),
-    scale_y_continuous(labels = ~ format(round(.x, 1)),
-                       name = "Latitude (°N)",
-                       breaks = scale_breaks_y,
-                       limits = scale_limits_y, expand = c(0, 0))
-  )
-
-GL <- ggplot(data = x) +
-  geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_GLM%02d_num_bin", i)]]/timesteps),
-              hjust = raster_hjust, vjust = raster_vjust) +
-  #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
-  set_relief +
-  set_bin_sf +
-  set +
-  set_scale
-
-empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
-
-
-leg <- as_ggplot(get_legend(A))
-leg <- ggarrange(empty_plot, leg,
-                 nrow = 1, ncol = 2,
-                 widths = c(0.15, 1))
-
-
-plot_heights <- c(0.080, 1, 1)
-plot_width <- 7#3.7 #4.9 3.4
-label_x_indent <- c(rep(c(0,0,0),3)) #0.11 0.035 0.022
-label_y_indent <- 1.02
-
-AE <- ggarrange(empty_plot, empty_plot, empty_plot, empty_plot,
-                A, leg, E, empty_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
-                G, empty_plot, GL, empty_plot,
-                labels = c("", "", "", "",
-                           "ALDIS", "", "ECMWF +0 day", "",
-                           "GAM +0 day", "", "GLM +0 day", ""),
-                font.label = list(size = text_size, color = "black",
-                                  face = "bold", family = NULL),
-                nrow = 3, ncol = 4,
-                heights = plot_heights,
-                widths = c(plot_width, 1, plot_width, 0.2), legend = "none",
-                label.x = label_x_indent, label.y = label_y_indent,
-                hjust = 0, vjust = 0#, font.label = list(size = text_size)
-) #+
-#theme(plot.margin = margin(0,0,0,0, "mm"))
-
-
-# Add title to figure
-AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
-                                          face = "bold", size = text_size))
-
-
-# Save the plot
-save_stat(AE, file.path(ptp, sprintf("Bin_A_E_G_G_Le_num_bin_2019_2022_%02dh_to_%02dh.svg", i-6, i)), width = 12, height = 9.5, bg = color_bg)
+  
+  #A
+  # 
+  E <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("litota_bin_%02d", i)]]/timesteps),
+                hjust = raster_hjust, vjust = raster_vjust) +
+    #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    set_relief +
+    set_bin_sf +
+    set +
+    set_scale
+  
+  G <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_BAM%02d_num_bin", i)]]/timesteps),
+                hjust = raster_hjust, vjust = raster_vjust) +
+    #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    set_relief +
+    set_bin_sf +
+    set +
+    list(
+      scale_x_continuous(labels = ~ format(round(.x, 1)),
+                         name = "Longitude (°E)",
+                         breaks = scale_breaks_x,
+                         limits = scale_limits_x, expand = c(0, 0)),
+      scale_y_continuous(labels = ~ format(round(.x, 1)),
+                         name = "Latitude (°N)",
+                         breaks = scale_breaks_y,
+                         limits = scale_limits_y, expand = c(0, 0))
+    )
+  
+  GL <- ggplot(data = x) +
+    geom_raster(aes(x = longitude, y = latitude, fill = x[[sprintf("pred_GLM%02d_num_bin", i)]]/timesteps),
+                hjust = raster_hjust, vjust = raster_vjust) +
+    #geom_tile(aes(x = longitude, y = latitude, fill = aldis_quant), colour = NA) + #height = 1.01, width = 1.01 linewidth = 0
+    set_relief +
+    set_bin_sf +
+    set +
+    set_scale
+  
+  empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+  
+  
+  leg <- as_ggplot(get_legend(A))
+  leg <- ggarrange(empty_plot, leg,
+                   nrow = 1, ncol = 2,
+                   widths = c(0.15, 1))
+  
+  
+  plot_heights <- c(0.080, 1, 1)
+  plot_width <- 7#3.7 #4.9 3.4
+  label_x_indent <- c(rep(c(0,0,0),3)) #0.11 0.035 0.022
+  label_y_indent <- 1.02
+  
+  AE <- ggarrange(empty_plot, empty_plot, empty_plot, empty_plot,
+                  A, leg, E, empty_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
+                  G, empty_plot, GL, empty_plot,
+                  labels = c("", "", "", "",
+                             "ALDIS", "", "ECMWF +0 day", "",
+                             "GAM +0 day", "", "GLM +0 day", ""),
+                  font.label = list(size = text_size, color = "black",
+                                    face = "bold", family = NULL),
+                  nrow = 3, ncol = 4,
+                  heights = plot_heights,
+                  widths = c(plot_width, 1, plot_width, 0.2), legend = "none",
+                  label.x = label_x_indent, label.y = label_y_indent,
+                  hjust = 0, vjust = 0#, font.label = list(size = text_size)
+  ) #+
+  #theme(plot.margin = margin(0,0,0,0, "mm"))
+  
+  
+  # Add title to figure
+  AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
+                                            face = "bold", size = text_size))
+  
+  
+  # Save the plot
+  save_stat(AE, file.path(ptp, sprintf("Bin_A_E_G_G_num_bin_2019_2022_%02dh_to_%02dh.svg", i-6, i)), width = 12, height = 9.5, bg = color_bg)
+  
 
 }
 
@@ -1436,7 +1438,7 @@ CSI_plot <- ggplot(data = CSI_df, aes(x = leadtimes, y = CSI, color = days)) +
                      minor_breaks = c(0.26), #seq(0, max(CSI)+0.02, 0.02),
                      limits = c(0, max(seq(0, max(CSI)+0.02, 0.02))), # max(CSI)
                      expand = c(0, 0) ) +
-  labs(title = "Threat score for all 12 leadtimes") +
+  labs(title = "Threat score for all 12 lead times") +
   theme(legend.position = "right",
         plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
         text = element_text(size = text_size, color = "black"),
@@ -2422,7 +2424,7 @@ Sum_flashes <- ggplot(data = dat_sum_flashes, aes(x = leadtimes, y = sum_flashes
                      #minor_breaks = seq(0, max(CSI)+0.02, 0.02),
                      limits = c(0, 4), # max(CSI)
                      expand = c(0, 0)) +
-  labs(title = "Flashes for ALDIS and all 12 leadtimes") +
+  labs(title = "Flashes for ALDIS and all 12 lead times") +
   theme(legend.position = "right",
         plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
         text = element_text(size = text_size, color = "black"),
@@ -2438,7 +2440,7 @@ Sum_flashes <- ggplot(data = dat_sum_flashes, aes(x = leadtimes, y = sum_flashes
         panel.grid.minor.x = element_line(color = NA_character_)
   )
 
-Sum_flashes
+#Sum_flashes
 
 save_stat(Sum_flashes, file.path(ptp, "Sum_flashes.svg"), width = 7)
 
