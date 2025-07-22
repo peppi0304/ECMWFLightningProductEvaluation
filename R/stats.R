@@ -254,11 +254,11 @@ sum(EC_ALD_MOD_06$litota_bin_54==1)
 length(EC_ALD_MOD_06$litota_bin_54)
 length(EC_ALD_MOD_06$litota_bin_06)
 
-summary
+#summary
 
 #which(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]==a)
 gc()
-library("Cairo")
+#library("Cairo")
 library("mgcv")
 
 
@@ -528,7 +528,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
   t <- list()
   
   for (i in leadtimes) {
-    # i <- 6
+    # i <- 18
     lenge <- length(df[[i]]$aldis_bin)
     df[[i]]$yday <- as.POSIXlt(df[[i]]$time)$yday
     
@@ -543,7 +543,7 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
     
     for (j in days) {
       n <- n + 1
-      # j <- 2
+      # j <- 0
       # add emtpy data.frame
       Model_alldata <- list()
       #pred_Model <- list()
@@ -644,7 +644,8 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
         )
         print(t[["Save all data"]])
       }
-
+      
+      saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
       rm(a, pred_Model, Model_alldata)
       gc()
     
@@ -709,7 +710,9 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
         )
         print(t[["Pred"]])
         
-        df[[i]][[sprintf("pred_%s%02d_num_bin", Model_name, i+24*j)]] <- pred_Model
+        # This line leads to wrong data because it subsets the prediction with
+        # all data with the prediction of the last K fold data
+        #df[[i]][[sprintf("pred_%s%02d_num_bin", Model_name, i+24*j)]] <- pred_Model
         
         cat("Making binary dataset", "\n")
         # New binary approach with quantile
@@ -773,7 +776,6 @@ model_run <- function(df, K, FUN, nc = 1, save = TRUE) { # , FUN, cluster = cl, 
       row.names(Modelstats[[i+24*j]]) <- Modelstats[[i+24*j]]$k
     }
     
-    saveRDS(df[[i]], file.path(ptd, "MERGED", sprintf("EC_ALD_MOD_%02d.rds", i)))
     df[[i]] <- NA
     gc()
   }
@@ -826,8 +828,8 @@ sum(df[[i]][[sprintf("pred_%s%02d_num_bin", "BAM", i+24*j)]] - df[[i]][[sprintf(
 
 
 # add predictions of BAM and GLM
-addbam <- FALSE
-addglm <- FALSE
+addbam <- TRUE
+addglm <- TRUE
 gc()
 for (i in leadtimes) {
   for (j in days) {
@@ -914,7 +916,7 @@ for (i in leadtimes) {
 allstatsGAM <- readRDS(file.path(ptd, "allstatsGAM.rds"))
 allstatsGLM <- readRDS(file.path(ptd, "allstatsGLM.rds"))
 
-
+# Recalculate Modelstats for alldata model
 #Model_name <- "GLM"
 #Modelstats_alldata <- data.frame()
 #for (i in leadtimes) {
@@ -1031,7 +1033,7 @@ for (s in c("BS", "AUC")) { # "RMSE",
                        )) +
     scale_x_continuous(name = "Lead time (hours)",
                        breaks = seq(6, 72, 6),
-                       labels = ~ sprintf("%02d", .x),
+                       labels = ~ sprintf("%d", .x),
                        limits = c(6, 72),
                        expand = c(0, 0) ) +
     scale_y_continuous(name = stitel,
@@ -1063,17 +1065,17 @@ for (s in c("BS", "AUC")) { # "RMSE",
 
 
 
-sum(df[[18]]$pred_BAM18_num_bin)
-sum(df[[18]]$pred_GLM18_num_bin)
-sum(df[[18]]$aldis_bin)
+#sum(df[[18]]$pred_BAM18_num_bin)
+#sum(df[[18]]$pred_GLM18_num_bin)
+#sum(df[[18]]$aldis_bin)
 
-summary(df[[18]]$aldis_bin)
-summary(df[[18]]$pred_BAM18_num_bin)
-summary(df[[18]]$pred_GLM18_num_bin)
+#summary(df[[18]]$aldis_bin)
+#summary(df[[18]]$pred_BAM18_num_bin)
+#summary(df[[18]]$pred_GLM18_num_bin)
 
 
-mean(df[[18]]$aldis_bin- df[[18]]$pred_BAM18_num_bin)
-mean(df[[18]]$aldis_bin- df[[18]]$pred_GLM18_num_bin)
+#mean(df[[18]]$aldis_bin- df[[18]]$pred_BAM18_num_bin)
+#mean(df[[18]]$aldis_bin- df[[18]]$pred_GLM18_num_bin)
 
 
 
@@ -1097,17 +1099,18 @@ summariser <- function(x) {
   excl <- collogi %in% c("time", "year", "season", "month", "day", "hour",
                          "longitude", "latitude", "area", "height", "yday",
                          "ydaysin","ydaycos","ydaysin2","ydaycos2")
+  excl_fac <- grepl("fac", collogi, fixed = TRUE)
   
   dat1 <- x %>%
     group_by(longitude, latitude) %>%
-    summarise_if(.predicate =  (!predic_abs & !predic_bin) & !excl, .funs = mean)
+    summarise_if(.predicate =  (!predic_abs & !predic_bin) & !excl & !excl_fac, .funs = mean)
   
   dat2 <- x %>%
     group_by(longitude, latitude) %>%
-    summarise_if(.predicate =  (predic_abs | predic_bin) & !excl, .funs = sum)
+    summarise_if(.predicate =  (predic_abs | predic_bin) & !excl & !excl_fac, .funs = sum)
   
   dat <- inner_join(dat1, dat2, by = c("longitude", "latitude"))
-  dat <- dat[, c("longitude", "latitude", collogi[!excl])]
+  dat <- dat[, c("longitude", "latitude", collogi[!excl & !excl_fac])]
   dat <- arrange(dat, longitude, latitude)
   rm(dat1, dat2)
   return(dat)
@@ -1117,6 +1120,7 @@ summariser <- function(x) {
 dat <- list()
 
 for (i in leadtimes) {
+  # i <- 18
   # dat[[6]] <- summariser(df[[6]])
   dat[[i]] <- summariser(df[[i]])
 }
@@ -1133,7 +1137,7 @@ set_relief <- list(
 timesteps <- 4*365+1
 
 for (i in leadtimes) {
-  #i <- 6
+  #i <- 18
   # x <- dat[[6]]
   x <- dat[[i]]
   
@@ -1299,7 +1303,7 @@ for (i in leadtimes) {
     set_scale
   
   empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
-  
+  #GL <- empty_plot
   
   leg <- as_ggplot(get_legend(A))
   leg <- ggarrange(empty_plot, leg,
