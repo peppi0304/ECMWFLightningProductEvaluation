@@ -1734,8 +1734,10 @@ calc_sum <- function(df, logi, leadtime) {
   #print(leadtime)
   asum <- sum(df$aldis_bin[logi])
   esum <- sum(df[[sprintf("litota_bin_%02d", leadtime)]][logi])
+  gamsum <- sum(df[[sprintf("pred_BAM%02d_num_bin", leadtime)]][logi])
+  glmsum <- sum(df[[sprintf("pred_GLM%02d_num_bin", leadtime)]][logi])
   
-  sum <- data.frame(aldis = asum, ecmwf = esum)
+  sum <- data.frame(aldis = asum, ecmwf = esum, gam = gamsum, glm = glmsum)
   
   return(sum)
 }
@@ -1744,10 +1746,10 @@ calc_sum <- function(df, logi, leadtime) {
 
 
 
-plot_data <- function(df, layers, leadtimes) {
-  
+plot_data <- function(df, layers, leadtimes, gen = FALSE) {
+  # gen <- TRUE
 
-  sum_layers_df_empty <- data.frame(layers = layers, ALDIS = rep(NA, length(layers)), ECMWF = rep(NA, length(layers)))
+  #sum_layers_df_empty <- data.frame(layers = layers, ALDIS = rep(NA, length(layers)), ECMWF = rep(NA, length(layers)))
   
   sum_layers_leadtimes <- list()
   
@@ -1755,7 +1757,12 @@ plot_data <- function(df, layers, leadtimes) {
   
   
   for (leadtime in leadtimes) {
-    sum_layers_df <- sum_layers_df_empty
+    sum_layers_df <- data.frame(layers = layers,
+                                ALDIS = rep(NA, length(layers)),
+                                ECMWF = rep(NA, length(layers)),
+                                GAM = rep(NA, length(layers)),
+                                GLM = rep(NA, length(layers))
+                                )
     
     for (layer in layers) {
       easum <- calc_sum(df[[leadtime]], logical_list == layer, leadtime)
@@ -1765,6 +1772,10 @@ plot_data <- function(df, layers, leadtimes) {
       
       sum_layers_df[index, "ALDIS"] <- easum$aldis/grid_points_layer[index]
       sum_layers_df[index, "ECMWF"] <- easum$ecmwf/grid_points_layer[index]
+      if (gen == TRUE) {
+        sum_layers_df[index, "GAM"] <- easum$gam/grid_points_layer[index]
+        sum_layers_df[index, "GLM"] <- easum$glm/grid_points_layer[index]
+      }
       #print(easum$ecmwf/grid_points_layer[index])
     }
     
@@ -1783,10 +1794,17 @@ plot_data <- function(df, layers, leadtimes) {
   ))
   
   
+  if (gen == FALSE) {
+    models <- c("ALDIS", "ECMWF")
+  }
+  
+  if (gen == TRUE) {
+    models <- c("ALDIS", "ECMWF", "GAM", "GLM")
+  }
   
   
   # Reformat data so it fits ggplot
-  sum_layers_leadtimes_exp <- data.frame(expand.grid(models = c("ALDIS", "ECMWF"), layers = layers, values = NA))
+  sum_layers_leadtimes_exp <- data.frame(expand.grid(models = models, layers = layers, values = NA))
   
   sum_layers_leadtimes_exp_list <- list()
   
@@ -1794,7 +1812,7 @@ plot_data <- function(df, layers, leadtimes) {
     #leadtime <- 6
     sum_layers_leadtimes_exp_list[[leadtime]] <- sum_layers_leadtimes_exp
     #day <- 0
-    for (model in c("ALDIS", "ECMWF")){
+    for (model in models){
       
       for (layer in layers) {
         #layer <- 100
@@ -1815,7 +1833,7 @@ plot_data <- function(df, layers, leadtimes) {
 }
 
 
-plot_data_bin <- plot_data(df, layers, leadtimes)
+plot_data_bin <- plot_data(df, layers, leadtimes, gen = TRUE)
 
 calc_sum <- function(df, logi, leadtime) {
   
@@ -1827,7 +1845,7 @@ calc_sum <- function(df, logi, leadtime) {
   return(sum)
 }
 
-plot_data_total <- plot_data(df, layers, leadtimes)
+plot_data_total <- plot_data(df, layers, leadtimes, gen = FALSE)
 
 
 
@@ -1913,7 +1931,10 @@ for (leadtime in leadtimes) {
                        #           "ECMWF")
                        #breaks = c("ya", "y1", "y2", "y3"),
                        values = c("ALDIS" = colr[1],
-                                  "ECMWF" = colr[2])
+                                  "ECMWF" = colr[2],
+                                  "GAM" = colr[3],
+                                  "GLM" = colr[4]
+                                  )
     ) +
     {if (leadtime == 6) {list(annotation_custom(
       grob = text_grob("Binary", size = text_size, color = "black", face = "bold"),
