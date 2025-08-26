@@ -16,9 +16,11 @@ library("parallel") # for cluster
 library("Metrics") # rmse auc
 library("DescTools") # brier score
 
+library("ggeffects") # GLM model effects
+
 library("boot") # cv glm
 Sys.setenv("TZ" = "UTC")
-
+Sys.setlocale("LC_ALL", "English")
 
 # Functions ---------------------------------------------------------------
 
@@ -382,7 +384,7 @@ for (j in days) {
     
     k <- 1.5
     # Save the plot
-    save_stat(effects, file.path(ptp, sprintf("Effects_%02d.svg", i+24*j)), width = 6*k, height = 8*k, bg = color_bg)
+    save_stat(effects, file.path(ptp, sprintf("Effects_GAM_%02d.svg", i+24*j)), width = 6*k, height = 8*k, bg = color_bg)
     
     
     
@@ -457,6 +459,164 @@ for (i in leadtimes) {
   print(summary(df[[i]][[sprintf("pred_BAM%02d_num_bin", i)]]))
 }
 
+
+
+
+# GLM model effects -------------------------------------------------------
+# 
+
+yday <- seq(1,365,1)
+
+ysin <- sin(2*pi*yday/365)
+ycos <- cos(2*pi*yday/365)
+ysin2 <- sin(2*2*pi*yday/365)
+ycos2 <- cos(2*2*pi*yday/365)
+
+hcl1 <- diverging_hcl(n = 7, h = c(260, 0), c = 100, l = c(50, 90), power = 1)
+text_size <- 17
+
+ddata <- expand.grid(yday = yday,
+                     #colr = c("Sin(yday*2\U03C0/365)",
+                    #          "Cos(yday*2\U03C0/365)",
+                    #          "Sin(2*yday*2\U03C0/365)",
+                    #          "Cos(2*yday*2\U03C0/365)")
+                     colr = c("Sin(x)",
+                              "Cos(x)",
+                              "Sin(2*x)",
+                              "Cos(2*x)"))
+ddata$y = c(ysin, ycos, ysin2, ycos2)
+
+sincosplt <- ggplot(NULL, aes(x = as.Date("2018-12-31") + yday)) +
+  geom_line(aes(y = ddata$y[1:365], color = ddata$colr[1:365]), linewidth = 1.5) +
+  geom_line(aes(y = ddata$y[(1*365+1):(2*365)], color = ddata$colr[(1*365+1):(2*365)]), linewidth = 1.5) +
+  geom_line(aes(y = ddata$y[(2*365+1):(3*365)], color = ddata$colr[(2*365+1):(3*365)]), linewidth = 1) +
+  geom_line(aes(y = ddata$y[(3*365+1):(4*365)], color = ddata$colr[(3*365+1):(4*365)]), linewidth = 1) +
+  geom_hline(yintercept = 0, color = "grey50", linewidth = 0.5) +
+  #geom_line(aes(y = ysin, color = "Sine), linewidth = 1.5) +
+  #geom_line(aes(y = ycos, color = "Cosine"), linewidth = 1.5) +
+  #geom_line(aes(y = ysin2, color = "Sine 2"), linewidth = 1) +
+  #geom_line(aes(y = ycos2, color = "Cosine 2"), linewidth = 1) +
+  #scale_color_manual(name = "",
+  #                   breaks = c("Sine",
+  #                              "Cosine",
+  #                              "Sine 2",
+  #                              "Cosine 2"),
+  #                   values = c("Sine" = hcl1[7],
+  #                              "Cosine" = hcl1[1],
+  #                              "Sine 2" = hcl1[6],
+  #                              "Cosine 2" = hcl1[2])) +
+  #scale_color_manual(name = "",
+  #                   breaks = c("Sine",
+  #                               "Cosine",
+  #                               "Sine 2",
+  #                               "Cosine 2"),
+  #                   values = c("Sine" = hcl1[7],
+  #                              "Cosine" = hcl1[1],
+  #                              "Sine 2" = hcl1[6],
+  #                              "Cosine 2" = hcl1[2]))
+  scale_color_manual(name = "x = yday*2\U03C0/365",
+                     #breaks = c("Sine",
+                    #            "Cosine",
+                    #            "Sine 2",
+                    #            "Cosine 2"),
+                     values = c(hcl1[7],
+                                hcl1[1],
+                                hcl1[6],
+                                hcl1[2])) +
+  scale_x_date(name = NULL,
+               date_breaks = "1 month",
+               date_labels = "%b",
+               #breaks = c(1, seq(30, 335, 30), 365),
+               limits = c(as.Date("2019-01-01"), as.Date("2019-12-31")),
+               expand = c(0, 0),
+               sec.axis = dup_axis()
+               #position = "bottom"
+               ) +
+  scale_y_continuous(name = NULL,
+                     position = "left",
+                     breaks = c(-1, -0.5, 0, 0.5, 1), 
+                     limits = c(-1, 1),
+                     expand = c(0, 0)
+                     ) +
+  labs(title = "GLM day of the year inclusion") +
+  theme(legend.position = "right",
+        plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+        text = element_text(size = text_size, color = "black"),
+        #plot.background = element_rect(fill = "transparent",
+        #                               colour = NA_character_),
+        panel.background = element_rect(fill = "transparent",
+                                        colour = NA_character_),
+        axis.text = element_text(color = "black"),
+        #panel.border = element_rect(colour = NA_character_,
+        #                            fill = NA, linewidth = 0.5),
+        panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
+        panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
+        panel.grid.minor.x = element_line(color = NA_character_)
+  )
+
+
+save_stat(sincosplt, file.path(ptp, "sinecosineplot.svg"), width = 9)
+
+save_cairo <- function(plt, ptp, width = 7, height = 5) {
+  cairo_pdf(ptp, width = width, height = height)
+  print(plt)
+  dev.off()
+}
+
+save_cairo(sincosplt, file.path(ptp, "sinecosineplot.pdf"), width = 9)
+
+
+
+
+gc()
+
+for (j in days) {
+  for (i in leadtimes) {
+    #i <- 6
+    #j <- 0
+    
+    GLM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "GLM", i+24*j)))
+    
+    mydf1 <- ggpredict(GLM)#, type = "response")
+    
+    a <- plot(mydf1) 
+    
+    maxy <- c()
+    litota <- sprintf("litota_bin_%02d", i+24*j)
+    
+    for (y in c("height", "ydaysin", "ydaycos", "ydaysin2", "ydaycos2", litota, "longitude", "latitude")) {
+      
+      maxy <- max(c(maxy, a[[y]]$data$predicted + a[[y]]$data$std.error))
+      
+    }
+    
+    for (y in c("height", "ydaysin", "ydaycos", "ydaysin2", "ydaycos2", litota, "longitude", "latitude")) {
+      
+      a[[y]] <- a[[y]] + scale_y_continuous(limits = c(0, maxy))
+      
+    }
+    
+    #a[["height"]] + scale_y_continuous(limits = c(0, maxy))
+    
+    effects <- ggarrange(a$height, a$ydaysin,
+                         a$ydaycos, a$ydaysin2,
+                         a$ydaycos2, a[[litota]],
+                         a$longitude, a$latitude,
+                         ncol = 2, nrow = 4)
+    
+    
+    text_size <- 17
+    color_bg <- "#FFFFFF"
+    
+    k <- 1.5
+    # Save the plot
+    save_stat(effects, file.path(ptp, sprintf("Effects_GLM_%02d.svg", i+24*j)), width = 6*k, height = 8*k, bg = color_bg)
+    
+    rm(GLM, mydf1, a, effects)
+    gc()
+    
+  }
+}
 
 
 
@@ -998,6 +1158,9 @@ for (s in c("BS", "AUC")) { # "RMSE",
     sd = c(NA[1:12], GAMMittel[[sdname]], GLMMittel[[sdname]], NA[1:12])
     )
   maxscore <- max(stats_df$score)
+  #if (s == "AUC") {
+  #  maxscore <- 0.98
+  #}
   nhalfsteps <- 14
   halfstep <- maxscore/nhalfsteps
   minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(0, maxscore))
@@ -1008,6 +1171,10 @@ for (s in c("BS", "AUC")) { # "RMSE",
     cat(maxscore+delta*halfstep,"\n")
   }
   breaks <- minorbreaks[seq(1, length(minorbreaks), 2)]
+  if (s == "AUC") {
+    minorbreaks <- seq(0, 1, 0.1)
+    breaks <- c(0,0.2,0.4,0.5,0.6,0.8,1)
+  }
   #cat(minorbreaks, "\n")
   #cat(breaks, "\n")
   #cat(length(minorbreaks), "\n")
@@ -1015,6 +1182,7 @@ for (s in c("BS", "AUC")) { # "RMSE",
   
   Model_stats_plot <- ggplot(data = stats_df, aes(x = leadtimes, y = score, color = model)) +
     geom_line(linewidth = lw, alpha = al) +
+    {if (s == "AUC") { list(geom_hline(yintercept = 0.5, color = "grey50", linewidth = 0.5)) }} +
     geom_errorbar(aes(ymin = score - sd, ymax = score + sd,  group = model), width = 2, #color = "red",
                   #position = position_nudge(x = 1)
                   #position = position_nudge_center()
