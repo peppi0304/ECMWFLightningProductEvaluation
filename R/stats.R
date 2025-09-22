@@ -845,28 +845,28 @@ for (s in c("BS", "AUC")) { # "RMSE",
 
 
 
-df <- list()
-i <- 6
+#df <- list()
+#i <- 6
 
-fp <- file.path(ptd, "MERGED",
-                sprintf("EC_ALD_%02dh_to_%02dh.rds", (i -6), i))
-df[[i]] <- readRDS(fp)
-
-
-EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
-EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
-
-sum(is.na(EC_ALD_MOD_06$litota_bin_54)) # 0
-
-plot()
-
-sum(EC_ALD_MOD_06$litota_bin_54<10^(-3) & EC_ALD_MOD_06$litota_bin_54!=0)
+#fp <- file.path(ptd, "MERGED",
+#                sprintf("EC_ALD_%02dh_to_%02dh.rds", (i -6), i))
+#df[[i]] <- readRDS(fp)
 
 
-sum(EC_ALD_MOD_06$litota_bin_54==0) + sum(EC_ALD_MOD_06$litota_bin_54==1)
-sum(EC_ALD_MOD_06$litota_bin_54==1)
-length(EC_ALD_MOD_06$litota_bin_54)
-length(EC_ALD_MOD_06$litota_bin_06)
+#EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
+#EC_ALD_MOD_06 <- readRDS("C:/Data/Uni/Masterarbeit/data/MERGED/EC_ALD_MOD_06.rds")
+
+#sum(is.na(EC_ALD_MOD_06$litota_bin_54)) # 0
+
+#plot()
+
+#sum(EC_ALD_MOD_06$litota_bin_54<10^(-3) & EC_ALD_MOD_06$litota_bin_54!=0)
+
+
+#sum(EC_ALD_MOD_06$litota_bin_54==0) + sum(EC_ALD_MOD_06$litota_bin_54==1)
+#sum(EC_ALD_MOD_06$litota_bin_54==1)
+#length(EC_ALD_MOD_06$litota_bin_54)
+#length(EC_ALD_MOD_06$litota_bin_06)
 
 #summary
 
@@ -879,18 +879,18 @@ library("mgcv")
 for (j in days) {
   for (i in leadtimes) {
     # j <- 2
-    # i <- 6
+    # i <- 24
     #Model_alldata <- list()
     #Model_alldata[[i+24*j]] <- readRDS(file.path(ptd, sprintf("Model_%s_test_leadtime_%02d.rds", "BAM", i+24*j)))
     
     Model_alldata <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "BAM", i+24*j)))
     cat("Lead time", i+24*j, "\n")
     
-    Model_alldatanew <- readRDS(file.path(ptd, sprintf("Modelnew_%s_leadtime_%02d.rds", "BAM", i+24*j)))
+    #Model_alldatanew <- readRDS(file.path(ptd, sprintf("Modelnew_%s_leadtime_%02d.rds", "BAM", i+24*j)))
     
-    Model_alldatanewreplaced30 <- readRDS(file.path(ptd, sprintf("Modelnewreplaced30_%s_leadtime_%02d.rds", Model_name, i+24*j)))
+    #Model_alldatanewreplaced30 <- readRDS(file.path(ptd, sprintf("Modelnewreplaced30_%s_leadtime_%02d.rds", Model_name, i+24*j)))
     
-    Model_alldatanew2 <- readRDS(file.path(ptd, sprintf("Modelnew2_%s_leadtime_%02d.rds", Model_name, i+24*j)))
+    #Model_alldatanew2 <- readRDS(file.path(ptd, sprintf("Modelnew2_%s_leadtime_%02d.rds", Model_name, i+24*j)))
     
     # save plot
     #png(filename = file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)), width = 1000, height = 2000)
@@ -900,16 +900,16 @@ for (j in days) {
     #plot(Model_alldata, rug = TRUE, pages = 1) # , all.terms = TRUE
     #dev.off()
     
-    sum(Model_alldata$coefficients - Model_alldatanew$coefficients)
-    sum(Model_alldata$wt - Model_alldatanew$wt)
-    sum(Model_alldata$y - Model_alldatanew$y)
-    sum(Model_alldata$prior.weights - Model_alldatanew$prior.weights)
+    #sum(Model_alldata$coefficients - Model_alldatanew$coefficients)
+    #sum(Model_alldata$wt - Model_alldatanew$wt)
+    #sum(Model_alldata$y - Model_alldatanew$y)
+    #sum(Model_alldata$prior.weights - Model_alldatanew$prior.weights)
     
     
-    sum(Model_alldata$coefficients - Model_alldatanewreplaced30$coefficients)
-    sum(Model_alldata$wt - Model_alldatanewreplaced30$wt)
-    sum(Model_alldata$y - Model_alldatanewreplaced30$y)
-    sum(Model_alldata$prior.weights - Model_alldatanewreplaced30$prior.weights)
+    #sum(Model_alldata$coefficients - Model_alldatanewreplaced30$coefficients)
+    #sum(Model_alldata$wt - Model_alldatanewreplaced30$wt)
+    #sum(Model_alldata$y - Model_alldatanewreplaced30$y)
+    #sum(Model_alldata$prior.weights - Model_alldatanewreplaced30$prior.weights)
     #plot(Model_alldata, residuals = TRUE)
     #dev.off()
     
@@ -919,15 +919,19 @@ for (j in days) {
     #par(ask=F)
     #devAskNewPage(ask = FALSE)
     #
-    dev.off()
-    a <- plot.gam(Model_alldatanew)#, rug = TRUE)#, pages = 1, residuals = TRUE)
+    #dev.off()
+    a <- plot.gam(Model_alldata, select = 0) #, all.terms = TRUE)#, rug = TRUE)#, pages = 1, residuals = TRUE)
     
-    a <- plot.gam(Model_alldatanewreplaced30)#, rug = TRUE)#, pages = 1, residuals = TRUE)
+    #a <- plot.gam(Model_alldatanewreplaced30)#, rug = TRUE)#, pages = 1, residuals = TRUE)
     
     #save_stat(a[[1]], file.path(ptp, sprintf("BAM_effect_%02d.png", i+24*j)))
-    p_obj <- list()
+
     
     #asdf <- effects(Model_alldata)
+    
+    xnames <- data.frame(model = c("height", "yday", "longitude", "latitude"),
+                         xname = c("Height (m MSL)", "Day of the year", "Longitude (°E)", "Latitude (°N)"))
+    
     
     maxy <- c()
     miny <- c()
@@ -936,40 +940,188 @@ for (j in days) {
       miny <- min(c(miny, a[[e]]$fit - a[[e]]$se))
     }
     
+    maxscore <- maxy
+    minscore <- miny
+    #if (s == "AUC") {
+    #  maxscore <- 0.98
+    #}
+    nhalfsteps <- 12
+    halfstep <- (maxscore - minscore)/nhalfsteps
+    minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(minscore, maxscore))
+    delta <- 0
+    while (max(minorbreaks) <= maxscore) {
+      delta <- delta + 1/1000
+      minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(minscore, maxscore+delta*halfstep))
+      cat(maxscore+delta*halfstep,"\n")
+    }
+    delta <- 0
+    while (min(minorbreaks) >= minscore) {
+      delta <- delta + 1/1000
+      minorbreaks <- ggpubr::get_breaks(n = nhalfsteps+1, halfstep)(c(minscore-delta*halfstep, maxscore))
+      cat(maxscore+delta*halfstep,"\n")
+    }
+    breaks <- minorbreaks[seq(1, length(minorbreaks), 2)]
+    
+    
+    
+    p_obj <- list()
+    
     
     for (e in 1:8) {
-      #p_obj[[i]] <- a[[i]]
-      sm_df <- as.data.frame(a[[e]][c("x", "se", "fit")])
-      data_df <- as.data.frame(a[[e]][c("raw", "p.resid")])
+      # e <- 3
+      y <- a[[e]]$xlab
+      
+      if (grepl("yday", y, fixed=TRUE)) {
+        yday <- as.POSIXct(as.Date("20230101", format = "%Y%m%d")) + a[[e]]$x*24*3600
+        sm_df <- as.data.frame(a[[e]][c("x", "se", "fit")])
+        sm_df$x <- yday
+      } else {
+        #p_obj[[i]] <- a[[i]]
+        sm_df <- as.data.frame(a[[e]][c("x", "se", "fit")])
+        #data_df <- as.data.frame(a[[e]][c("raw", "p.resid")])
+      }
+      
+      
+      #grepl("height", a[[e]]$ylab, fixed = TRUE)
+      #a[[e]]$ylab
+      
+      if (grepl("height", y, fixed = TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == a[[e]]$xlab)],
+                                               breaks = c(seq(0, 2900, 500), round(max(a[[e]]$x))),
+                                               #minor_breaks = minorbreaks,
+                                               limits = c(min(a[[e]]$x), max(a[[e]]$x)),
+                                               expand = c(0, 0)),
+                            coord_cartesian(clip = "off")
+                            #coord_cartesian(xlim = c(0, 2900), ylim = c(0, maxy), clip = "on")
+                            )
+      } else if (grepl("yday", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_datetime(name = xnames$xname[which(xnames$model == a[[e]]$xlab)],
+                                             breaks = c(as.POSIXct(as.Date("20230301", format = "%Y%m%d")),
+                                                        as.POSIXct(as.Date("20230601", format = "%Y%m%d")),
+                                                        as.POSIXct(as.Date("20230901", format = "%Y%m%d")),
+                                                        as.POSIXct(as.Date("20231201", format = "%Y%m%d"))
+                                                        ),
+                                             #date_breaks = "2 months",# breaks_width("1 year"),
+                                             date_minor_breaks = "1 month", #minor_breaks_width("1 month", "0 days"),
+                                             date_labels = "%b",
+                                             limits = c(min(yday), max(yday)),
+                                             expand = c(0, 0) )
+                            )
+          #scale_x_continuous(name = xnames$xname[which(xnames$model == a[[e]]$xlab)],
+          #                                     breaks = c(seq(-1, 1, 0.5)),
+          #                                     #minor_breaks = minorbreaks,
+          #                                     #limits = c(-1, 1),
+          #                                     expand = c(0, 0)
+        #))
+      } else if (grepl("long", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == a[[e]]$xlab)],
+                                               labels = ~ round(.x, 1),
+                                               breaks = c(min(a[[e]]$x), seq(9, 16, 1), max(a[[e]]$x)), # c(8.1, seq(9, 16, 1), 16.9),
+                                               #minor_breaks = minorbreaks,
+                                               limits  = c(min(a[[e]]$x), max(a[[e]]$x)),
+                                               expand = c(0, 0))#,
+                            #coord_cartesian(xlim = c(8.1, 16.9), ylim = c(0, maxy), clip = "on"
+                            )
+      } else if (grepl("lat", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == a[[e]]$xlab)],
+                                               labels = ~ round(.x, 1),
+                                               breaks = c(min(a[[e]]$x), seq(46, 49, 1), max(a[[e]]$x)), # c(45.1,seq(46, 49, 1), 49.9),
+                                               #minor_breaks = minorbreaks,
+                                               limits = c(min(a[[e]]$x), max(a[[e]]$x)),
+                                               expand = c(0, 0)
+        )#,
+        #coord_cartesian(xlim = c(45.1, 49.9), ylim = c(0, maxy), clip = "on")
+        )
+      }
+      
+      
+      
+
+      if (grepl(sprintf("fac_%02d0", i+24*j), a[[e]]$ylab)) {
+        set_margin <- theme(plot.margin = grid::unit(c(3, 0, 0, 0), "mm")) # top, right, bottom, and left)
+        #set_scale_y <- scale_y_continuous(name = "0",
+        #                                  breaks = breaks,
+        #                                  #labels = ~ sprintf("%02d", .x),
+        #                                  limits = c(min(minorbreaks), max(minorbreaks)),
+        #                                  expand = c(0, 0) )
+      } else if (grepl(sprintf("fac_%02d1", i+24*j), a[[e]]$ylab)) {
+        set_margin <- theme(plot.margin = grid::unit(c(3, 0, 0, 3), "mm")) # top, right, bottom, and left)
+        #set_scale_y <- scale_y_continuous(name = "1",
+        #                                  breaks = breaks,
+        #                                  #labels = ~ sprintf("%02d", .x),
+        #                                  limits = c(min(minorbreaks), max(minorbreaks)),
+        #                                  expand = c(0, 0) )
+      }
+      
+
+      rangey <- max(minorbreaks) - min(minorbreaks)
+      ymin <- min(minorbreaks) + rangey * 1.08
+      ymax <- ymin
+      xmin <- 2900/2
+      xmax <- xmin
+      text_size <- 17
       
       ## plot
       p_obj[[e]] <- ggplot(sm_df, aes(x = x, y = fit)) +
         #geom_rug(data = data_df, mapping = aes(x = raw, y = NULL),
         #         sides = "b") +
         #geom_point(data = data_df, mapping = aes(x = raw, y = p.resid)) +
+        geom_hline(yintercept = 0, color = "grey50", linewidth = 0.5) +
         geom_ribbon(aes(ymin = fit - se, ymax = fit + se, y = NULL),
                     alpha = 0.3) +
         geom_line() +
-        labs(x = a[[e]]$xlab, y = a[[e]]$ylab) +
-        scale_y_continuous(#name = "Lead time (hours)",
-          #breaks = seq(6, 72, 6),
-          #labels = ~ sprintf("%02d", .x),
-          limits = c(miny, maxy),
-          expand = c(0, 0) )
+        set_scale_x +
+        #set_margin +
+        scale_y_continuous(name = NULL, #substr(a[[e]]$ylab, nchar(a[[e]]$ylab), nchar(a[[e]]$ylab)),
+                           breaks = c(breaks),
+                           #labels = ~ sprintf("%02d", .x),
+                           limits = c(min(minorbreaks), max(minorbreaks)),
+                           expand = c(0, 0) ) +
+        theme(legend.position = "right",
+              plot.margin = grid::unit(c(3, 6, 0, 1), "mm"), # top, right, bottom, and left
+              text = element_text(size = text_size, color = "black"),
+              plot.background = element_rect(fill = "transparent",
+                                             colour = NA_character_),
+              panel.background = element_rect(fill = "transparent",
+                                              colour = NA_character_),
+              axis.text = element_text(color = "black"),
+              panel.border = element_rect(colour = NA_character_,
+                                          fill = NA, linewidth = 0.5),
+              #panel.border = element_rect(colour = "gray90",
+              #                            fill = NA, linewidth = 0.5),
+              panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
+              panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
+              #panel.grid.minor.x = element_line(linewidth = 0.5, color = "gray90"),
+              #panel.grid.minor.x = element_line(color = NA_character_)
+        ) +
+        {if (e == 1) {list(annotation_custom(
+          grob = text_grob("No lightning", size = text_size, color = "black", face = "bold"),
+          ymin = ymin , ymax = ymax,
+          xmin = xmin, xmax = xmax))}} +
+        {if (e == 2) {list(annotation_custom(
+          grob = text_grob("At least one lightning", size = text_size, color = "black", face = "bold"),
+          ymin = ymin , ymax = ymax,
+          xmin = xmin, xmax = xmax))}} +
+        {if (grepl("yday", y, fixed=TRUE)) {theme(panel.grid.minor.x = element_line(linewidth = 0.5, color = "gray90"))}
+          else {theme(panel.grid.minor.x = element_line(color = NA_character_))}}
+      
     }
     
     
     #p_obj[[2]]
     
     
-    plot_heights <- 2#c(0.080, 1, 1)
+    empty_plot <- as_ggplot(gtable(unit(1,"mm"), unit(1,"mm")))
+    
+    plot_heights <- c(0.08, 1, 1, 1, 1) # 2#c(0.080, 1, 1)
     plot_width <- 3#3.7 #4.9 3.4
     label_x_indent <- c(rep(c(0,0,0),3)) #0.11 0.035 0.022
     label_y_indent <- 1.02
     
     text_size <- 17
     color_bg <- "#FFFFFF"
-    effects <- ggarrange(p_obj[[1]], p_obj[[2]],
+    effects <- ggarrange(empty_plot, empty_plot,
+                         p_obj[[1]], p_obj[[2]],
                          p_obj[[3]], p_obj[[4]],
                          p_obj[[5]], p_obj[[6]],
                          p_obj[[7]], p_obj[[8]],
@@ -977,10 +1129,11 @@ for (j in days) {
                                     "", "",
                                     "", "",
                                     "", "",
+                                    "", "",
                                     "", ""),
                          font.label = list(size = text_size, color = "black",
                                            face = "bold", family = NULL),
-                         nrow = 4, ncol = 2,
+                         nrow = 5, ncol = 2,
                          heights = plot_heights,
                          widths = plot_width, #c(plot_width, 1, plot_width, 0.2),
                          legend = "none",
@@ -991,8 +1144,10 @@ for (j in days) {
     
     
     # Add title to figure
-    #AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
-    #                                          face = "bold", size = text_size))
+    effects <-
+      annotate_figure(effects,top = text_grob(
+        sprintf("GAM effects for lead time +%02d h", i+24*j),
+        color = "black", face = "bold", size = text_size))
     
     k <- 1.5
     # Save the plot
@@ -1076,6 +1231,14 @@ for (i in leadtimes) {
 
 # GLM model effects -------------------------------------------------------
 # 
+ptd <- file.path("C:", "Data", "Uni", "Masterarbeit", "data")
+ptp <- file.path("C:", "Data", "Uni", "Masterarbeit", "plots")
+
+
+# Read in all merge_data.R files
+leadtimes <- c(6, 12, 18, 24)
+days <- seq(0,2)
+
 
 yday <- seq(1,365,1)
 
@@ -1179,21 +1342,38 @@ save_cairo(sincosplt, file.path(ptp, "sinecosineplot.pdf"), width = 9)
 
 
 
+# Takes about 20 minutes:
+
+# rm(df)
+
+ptd <- file.path("C:", "Data", "Uni", "Masterarbeit", "data")
+ptp <- file.path("C:", "Data", "Uni", "Masterarbeit", "plots")
+
+
+# Read in all merge_data.R files
+leadtimes <- c(6, 12, 18, 24)
+days <- seq(0,2)
 
 gc()
 
+GLM_coefficients <- list()
+
 for (j in days) {
   for (i in leadtimes) {
-    i <- 6
-    j <- 0
+    # i <- 6
+    # j <- 0
     
     GLM <- readRDS(file.path(ptd, sprintf("Model_%s_leadtime_%02d.rds", "GLM", i+24*j)))
-    
-    mydf1 <- ggpredict(GLM)#, type = "response")
-    
-    a <- plot(mydf1) 
+    cat("Lead time", i+24*j, "\n")
+    GLM_coefficients[[i+24*j]] <- GLM$coefficients
+    #mydf1 <- ggpredict(GLM)#, type = "response")
+    mydf2 <- ggeffect(GLM)#, nsim = 20)
+    rm(GLM)
+    gc()
+    a <- plot(mydf2) #, limit_range = TRUE) #, show_data = TRUE) 
     
     maxy <- c()
+    miny <- c()
     litota <- sprintf("litota_bin_%02d", i+24*j)
     
     for (y in c("height", "ydaysin", "ydaycos", "ydaysin2", "ydaycos2", litota, "longitude", "latitude")) {
@@ -1204,8 +1384,10 @@ for (j in days) {
       a[[y]]$data$conf.high <- conv * a[[y]]$data$conf.high
       
       maxy <- max(c(maxy, a[[y]]$data$predicted + a[[y]]$data$std.error))
-      
+      miny <- min(c(miny, a[[y]]$data$predicted + a[[y]]$data$std.error))
     }
+    
+    #b <- list()
     
     maxscore <- maxy
     #if (s == "AUC") {
@@ -1224,48 +1406,131 @@ for (j in days) {
     
     
     for (y in c("height", "ydaysin", "ydaycos", "ydaysin2", "ydaycos2", litota, "longitude", "latitude")) {
-      
+      # y = "height"
+      # y = "ydaysin"
+      # y = "longitude"
+      # y = "latitude"
       xnames <- data.frame(model = c("height", "ydaysin", "ydaycos", "ydaysin2", "ydaycos2", litota, "longitude", "latitude"),
-                           xname = c("Height", "Sin(x)", "Cos(x)", "Sin(2x)", "Cos(2x)", litota, "Longitude", "Latitude"))
+                           xname = c("Height (m MSL)", "Sin(x)", "Cos(x)", "Sin(2x)", "Cos(2x)", "litota6 (ECMWF)", "Longitude (°E)", "Latitude (°N)"))
       
       text_size <- 17
       
+      if (y == "height") {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+                                          breaks = c(seq(0, 2900, 500), 2900),
+                                          #minor_breaks = minorbreaks,
+                                          #limits = c(0, 2900),
+                                          expand = c(0, 0)),
+                            coord_cartesian(xlim = c(0, 2900), ylim = c(0, minorbreaks[length(minorbreaks)]), clip = "on"))
+      } else if (grepl("yday", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+                                          breaks = c(seq(-1, 1, 0.5)),
+                                          #minor_breaks = minorbreaks,
+                                          #limits = c(-1, 1),
+                                          expand = c(0, 0)
+                                          ))
+      } else if (grepl("litota", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+                                          breaks = c(seq(0, 1, 1)),
+                                          #minor_breaks = minorbreaks,
+                                          #limits = c(0, 1),
+                                          expand = c(0, 0)))
+      } else if (grepl("long", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+                                               labels = ~ round(.x, 1),
+                                          breaks = c(8.1, seq(9, 16, 1), 16.9), # seq(9, 16, 1), # c(8.1, seq(9, 16, 1), 16.9),
+                                          #minor_breaks = minorbreaks,
+                                          #limits  = c(8.1, 16.9),
+                                          expand = c(0, 0)),
+                            coord_cartesian(xlim = c(8.1, 16.9), ylim = c(0, minorbreaks[length(minorbreaks)]), clip = "on"))
+      } else if (grepl("lat", y, fixed=TRUE)) {
+        set_scale_x <- list(scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+                                               labels = ~ round(.x, 1),
+                                          breaks = c(45.1,seq(46, 49, 1), 49.9), # seq(46, 49, 1), # c(45.1,seq(46, 49, 1), 49.9),
+                                          #minor_breaks = minorbreaks,
+                                          #limits = c(45.1, 49.9),
+                                          expand = c(0, 0)
+                                          ),
+                            coord_cartesian(xlim = c(45.1, 49.9), ylim = c(0, minorbreaks[length(minorbreaks)]), clip = "on"))
+      }
+      
+      #b[[y]] <- ggplot() +
+      #  geom_ribbon(aes(x = a[[y]]$data$x,
+      #                  ymin = a[[y]]$data$conf.low, # a[[y]]$data$predicted - 
+      #                  ymax = a[[y]]$data$conf.high), # a[[y]]$data$predicted + 
+      #              fill = "grey70") +
+      #  geom_line(aes(x = a[[y]]$data$x, y = a[[y]]$data$predicted)) +
+      #  scale_x_continuous(name = xnames$xname[which(xnames$model == y)],
+      #                     #position = "left",
+      #                     breaks = c(seq(0, 2900, 500), 3000),
+      #                     #minor_breaks = minorbreaks,
+      #                     limits = c(0, 3000),
+      #                     expand = c(0, 0)
+      #                     )
       a[[y]] <- a[[y]] +
-        scale_x_continuous(name = xnames$xname[which(xnames$model == y)]) +
+        set_scale_x +
+        #scale_x_continuous(name = xnames$xname[which(xnames$model == y)]) +
         #scale_y_continuous(limits = c(0, maxy)) +
         scale_y_continuous(name = "%",
                            position = "left",
                            breaks = breaks, 
                            minor_breaks = minorbreaks,
-                           limits = c(0, maxy),
+                           limits = c(0, minorbreaks[length(minorbreaks)]),
                            expand = c(0, 0)
         ) +
         labs(title = NULL) +
         theme(legend.position = "right",
-              plot.margin = grid::unit(c(0, 0, 0, 0), "mm"),
+              plot.margin = grid::unit(c(3, 6, 0, 0), "mm"), # top, right, bottom, and left
               text = element_text(size = text_size, color = "black"),
-              #plot.background = element_rect(fill = "transparent",
-              #                               colour = NA_character_),
+              plot.background = element_rect(fill = "transparent",
+                                             colour = NA_character_),
               panel.background = element_rect(fill = "transparent",
                                               colour = NA_character_),
               axis.text = element_text(color = "black"),
-              #panel.border = element_rect(colour = NA_character_,
+              axis.title = element_text(color = "black"),
+              #axis.line = element_line(linewidth = 0.5, color = "orange"),
+              panel.border = element_rect(colour = NA_character_,
+                                          fill = NA, linewidth = 0.5),
+              #panel.border = element_rect(colour = "gray90",
               #                            fill = NA, linewidth = 0.5),
               panel.grid.major = element_line(linewidth = 0.5, color = "gray90"),
               panel.grid.minor.y = element_line(linewidth = 0.5, color = "gray90"),
-              panel.grid.minor.x = element_line(color = NA_character_))
+              panel.grid.minor.x = element_line(color = NA_character_)) #+
+        #coord_cartesian(clip = 'off')
       
     }
     
     #a[["height"]] + scale_y_continuous(limits = c(0, maxy))
-    
-    effects <- ggarrange(a$height, a$ydaysin,
-                         a$ydaycos, a$ydaysin2,
-                         a$ydaycos2, a[[litota]],
+    #c <- ggplot(data = NULL) +
+    #  theme(panel.background = element_rect(fill = "transparent",
+    #                                        colour = NA_character_))
+    #                                       
+    effects <- ggarrange(a$height, a[[litota]],
+                         a$ydaysin, a$ydaycos,
+                         a$ydaysin2, a$ydaycos2,
                          a$longitude, a$latitude,
                          ncol = 2, nrow = 4)
+    #effects <- ggarrange(a$height, a$ydaysin,
+    #                     a$ydaycos, a$ydaysin2,
+    #                     a$ydaycos2, a[[litota]],
+    #                     a$longitude, a$latitude,
+    #                     ncol = 2, nrow = 4)
+    #effects <- ggarrange(a$height, c, a$ydaysin, c,
+    #                     a$ydaycos, c, a$ydaysin2, c,
+    #                     a$ydaycos2, c, a[[litota]], c,
+    #                     a$longitude, c, a$latitude, c,
+    #                     ncol = 4, nrow = 4,
+    #                     widths = c(1, 0.1, 1, 0.1))
+    #effects <- ggarrange(b$height, b$ydaysin,
+    #                     b$ydaycos, b$ydaysin2,
+    #                     b$ydaycos2, b[[litota]],
+    #                     b$longitude, b$latitude,
+    #                     ncol = 2, nrow = 4)
     
-    
+    effects <-
+      annotate_figure(effects,top = text_grob(
+        sprintf("GLM effects for lead time +%02d h", i+24*j),
+        color = "black", face = "bold", size = text_size))
     
     color_bg <- "#FFFFFF"
     
@@ -1273,13 +1538,13 @@ for (j in days) {
     # Save the plot
     save_stat(effects, file.path(ptp, sprintf("Effects_GLM_%02d.svg", i+24*j)), width = 6*k, height = 8*k, bg = color_bg)
     
-    rm(GLM, mydf1, a, effects)
+    rm(GLM, mydf2, a, effects)
     gc()
     
   }
 }
 
-
+saveRDS(GLM_coefficients, file.path(ptd, "GLM_coefficients.rds"))
 
 
 
