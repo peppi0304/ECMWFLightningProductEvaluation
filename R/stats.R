@@ -682,6 +682,9 @@ for (i in leadtimes) {
 allstatsGAM <- readRDS(file.path(ptd, "allstatsGAM.rds"))
 allstatsGLM <- readRDS(file.path(ptd, "allstatsGLM.rds"))
 
+EC <- readRDS(file.path(ptd, "ECstats.rds"))
+pers <- saveRDS(file.path(ptd, "persstats.rds"))
+
 # Recalculate Modelstats for alldata model
 #Model_name <- "GLM"
 #Modelstats_alldata <- data.frame()
@@ -742,7 +745,10 @@ for (j in days) {
   }
 }
 
+saveRDS(EC, file.path(ptd, "ECstats.rds"))
+saveRDS(pers, file.path(ptd, "persstats.rds"))
 
+#saveRDS(GLM_coefficients, file.path(ptd, "GLM_coefficients.rds"))
 
 lw <- 0.7
 al <- 1
@@ -1926,7 +1932,7 @@ for (i in leadtimes) {
   
   
   # Add title to figure
-  AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02dh to %02dh", i - 6, i), color = "black",
+  AE <- annotate_figure(AE, top = text_grob(sprintf("Average probability of at least one lightning per IFS grid cell from %02d to %02d UTC", i - 6, i), color = "black",
                                             face = "bold", size = text_size))
   
   
@@ -1941,10 +1947,65 @@ gc()
 
 # CSI in 3 height categories 0 500 1200 -----------------------------------
 
-
-
-
 # CSI TS critical success index threat score
+
+
+asdf <- NA[1:6371421]
+
+asdf[df[[12]]$pred_BAM12_num_bin>=0.5] <- 1
+asdf[df[[12]]$pred_BAM12_num_bin<0.5] <- 0
+
+auc(df[[12]]$aldis_bin, integer(6371421))
+Metrics::auc(df[[12]]$aldis_bin, df[[12]]$pred_BAM12_num_bin)
+
+Metrics::auc(c(1,1,0,rep(0,100)),
+             c(1,0,1,rep(0,100)))
+
+
+aucself(c(1,1,0,rep(0,100)),
+        c(1,0,1,rep(0,100)))
+
+
+aucself(c(1,1,0,rep(0,10)),
+        c(0.7,0,1,rep(0,10)))
+
+aucself <- function(actual, predicted) {
+  #actual <- c(1,1,0)
+  #predicted <- c(1,0,1)
+  if (length(actual) != length(predicted)) {
+    msg <- "longer object length is not a multiple of shorter object length"
+    warning(msg)
+  }
+  r <- rank(predicted)
+  cat(r)
+  n_pos <- as.numeric(sum(actual == 1))
+  n_neg <- length(actual) - n_pos
+  return((sum(r[actual == 1]) - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+}
+
+AUC(df[[12]]$aldis_bin, df[[12]]$pred_BAM12_num_bin)
+
+#install.packages("verification")
+library("verification")
+x <- df[[12]]$aldis_bin
+y <- df[[12]]$pred_BAM12_num_bin
+data <- data.frame(x, y)
+names(data) <- c("yes", "no")
+roc.plot(data$yes, data$no)
+
+install.packages("pROC")
+library("pROC")
+pROC::auc(df[[12]]$aldis_bin, df[[12]]$pred_BAM12_num_bin)
+roctest <- roc(df[[12]]$aldis_bin, df[[12]]$pred_BAM12_num_bin)
+plot(roctest, max.auc.polygon=TRUE)
+
+
+
+
+
+
+
+
 
 CSI <- CSI_calc(df, TRUE)
 
@@ -2460,7 +2521,7 @@ for (leadtime in leadtimes) {
                                   "ECMWF" = colr[2])
     ) +
     {if (leadtime == 6) {list(annotation_custom(
-      grob = text_grob("Total on ECMWF grid", size = text_size, color = "black", face = "bold"),
+      grob = text_grob("Number of flashes on ECMWF grid", size = text_size, color = "black", face = "bold"),
       ymin = ymin , ymax = ymax,
       xmin = xmin, xmax = xmax))}} +
     {if (leadtime == 24) {
@@ -2469,7 +2530,7 @@ for (leadtime in leadtimes) {
                               #minor_breaks = layers,
                               limits = c(0, layers[length(layers)]),
                               expand = c(0, 0) ),
-           scale_y_continuous(name = "Sum of flashes per grid cell",
+           scale_y_continuous(name = "Number of flashes per grid cell",
                               position = "left",
                               breaks = seq(0, plot_data_total[[2]]+100, 200),
                               #minor_breaks = seq(0, CSI_max+0.02, 0.02),
@@ -2529,7 +2590,7 @@ for (leadtime in leadtimes) {
                                   )
     ) +
     {if (leadtime == 6) {list(annotation_custom(
-      grob = text_grob("Binary", size = text_size, color = "black", face = "bold"),
+      grob = text_grob("Binary sum of lightning", size = text_size, color = "black", face = "bold"),
       ymin = ymin/1400*110 , ymax = ymax/1400*110,
       xmin = xmin, xmax = xmax))}} +
     {if (leadtime == 24) {
@@ -2538,7 +2599,7 @@ for (leadtime in leadtimes) {
                               #minor_breaks = layers,
                               limits = c(0, layers[length(layers)]),
                               expand = c(0, 0) ),
-           scale_y_continuous(name = "Sum of at least one flash per grid cell",
+           scale_y_continuous(name = "Sum of binary lightning per grid cell",
                               position = "left",
                               breaks = seq(0, plot_data_bin[[2]]+10, 10),
                               #minor_breaks = seq(0, CSI_max+0.02, 0.02),
@@ -2627,7 +2688,7 @@ sum_layers_plot_combined <- ggarrange(empty_plot, empty_plot, empty_plot, empty_
 # Add title to figure
 sum_layers_plot_combined <-
   annotate_figure(sum_layers_plot_combined, top = text_grob(
-    "4 year sum of flashes",
+    "4 year",
     color = "black", face = "bold", size = text_size))
 
 #sum_layers_plot_combined
@@ -2749,7 +2810,7 @@ for (leadtime in leadtimes) {
     #geom_line(linewidth = lw, alpha = al) +
     geom_point(colour = colr[1]) +
     {if (leadtime == 6) {list(annotation_custom(
-      grob = text_grob("Total on SRTM grid", size = text_size, color = "black", face = "bold"),
+      grob = text_grob("Number of flashes on SRTM grid", size = text_size, color = "black", face = "bold"),
       ymin = ymin/1400*0.18 , ymax = ymax/1400*0.18,
       xmin = xmin, xmax = xmax))}} +
     {if (leadtime == 24) {
@@ -2758,7 +2819,7 @@ for (leadtime in leadtimes) {
                               #minor_breaks = layers,
                               limits = xlimits,
                               expand = c(0, 0) ),
-           scale_y_continuous(name = "Sum of flashes per grid cell",
+           scale_y_continuous(name = "Number of flashes per grid cell",
                               position = "left",
                               breaks = ybreaks,
                               #minor_breaks = seq(0, CSI_max+0.02, 0.02),
@@ -2848,7 +2909,7 @@ sum_layers_plot_combined <- ggarrange(#empty_plot,empty_plot,
 # Add title to figure
 sum_layers_plot_combined <-
   annotate_figure(sum_layers_plot_combined, top = text_grob(
-    "4 year sum of flashes on SRTM grid",
+    "4 year number of flashes on SRTM grid",
     color = "black", face = "bold", size = text_size))
 
 #sum_layers_plot_combined
@@ -2897,7 +2958,7 @@ sum_layers_plot_combined2 <- ggarrange(empty_plot, empty_plot, empty_plot, empty
 # Add title to figure
 sum_layers_plot_combined2 <-
   annotate_figure(sum_layers_plot_combined2, top = text_grob(
-    "4 year sum of flashes",
+    "4 year",
     color = "black", face = "bold", size = text_size))
 
 #sum_layers_plot_combined

@@ -153,7 +153,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
                            df[[4]][sprintf("E_A_diff_%02d", leadtime[4] + 48)])/4
     rm(df)
     leadtime <- 6
-    tpm$title <- substr(tpm$title, 1, nchar(tpm$title)-22)
+    tpm$title <- substr(tpm$title, 1, nchar(tpm$title)-18)
     tpm$ptp <- paste0(substr(tpm$ptp, 1, nchar(tpm$ptp)-15), ".svg")
     
   } else {
@@ -197,9 +197,10 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   all_leadtimes <- seq(leadtime, 72, 24)
   # Create one vector of deciles for all leadtime differences
   # between ECMWF and ALDIS
-  quants_diff <- quantile(c(x[[sprintf("E_A_diff_%02d", all_leadtimes[1])]], #[,1]
-                            x[[sprintf("E_A_diff_%02d", all_leadtimes[2])]],
-                            x[[sprintf("E_A_diff_%02d", all_leadtimes[3])]]),
+  quants_diff <- quantile(c(x[[sprintf("E_A_diff_%02d", all_leadtimes[1])]], #[,1]  # Change from 4x2 to 2x2
+                            x[[sprintf("E_A_diff_%02d", all_leadtimes[2])]], # Change from 4x2 to 2x2
+                            x[[sprintf("E_A_diff_%02d", all_leadtimes[3])]] # Change from 4x2 to 2x2
+                            ),
                           probs = seq(0, 1, 0.1), names = FALSE, type = 5)
   
   col <- diverging_hcl(n = 9, h = c(245, 125), c = c(30, 80), l = c(30, 100), power = c(1.3, 1.3))
@@ -468,7 +469,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   #labels_diff <- seq(0, 9, 1)
   
   # Loop over all leadtimes and make column where the quantiles lie between
-  for (i in seq(1, length(all_leadtimes), 1)) {
+  for (i in seq(1, length(all_leadtimes), 1)) { # seq(1, length(all_leadtimes), 1)  c(1) # Change from 4x2 to 2x2
     # i = 1
     colu_name <- sprintf("litota_%02d", all_leadtimes[i])
     
@@ -522,7 +523,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
       set_relief +
       set_bin_sf +
       set +
-      {if (i == 3) {list(
+      {if (i == 3) {list( # i == 3 i == 1 # Change from 4x2 to 2x2
         scale_x_continuous(labels = ~ format(round(.x, 1)),
                            name = "Longitude (°E)",
                            breaks = scale_breaks_x,
@@ -563,7 +564,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
       {if (i == 1) {list(annotation_custom(
         grob = text_grob(legend_title, size = text_size),
         ymin = 49.4 , ymax = 49.7,
-        xmin = 5.9, xmax = 6.1))}} +
+        xmin = 5.9, xmax = 6.1))}} +  # xmin = 5.9, xmax = 6.1 xmin = 5.8, xmax = 6.0 # Change from 4x2 to 2x2
       guides(fill = guide_bins(title.position = "bottom", reverse = TRUE,
                                axis = TRUE, axis.color = "black",
                                keyheight = unit(height_legend/
@@ -574,7 +575,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
                                         fill = NA, linewidth = 0.5))
     
     
-    if (i == 3) {
+    if (i == 3) { # i == 3 i == 1# Change from 4x2 to 2x2
       E_leg <- get_legend(E)
       E_leg_diff <- get_legend(E_diff)}
     
@@ -598,7 +599,7 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   #pdf_plot <- rectGrob(gp = gpar(col = NA))
   
  
-  plot_heights <- c(0.042, 1, 1, 1, 1)
+  plot_heights <- c(0.042, 1, 1, 1, 1) # c(0.042, 1, 1, 1, 1)  c(0.042, 1, 1)# Change from 4x2 to 2x2
   plot_width <- 3.7 #4.9 3.4
   label_x_indent <- c(rep(c(0,0,-0.07),5)) #0.11 0.035 0.022
   label_y_indent <- 1.01
@@ -606,16 +607,17 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   AE <- ggarrange(empty_plot, empty_plot, empty_plot,
                   A, as_ggplot(leg_pdf_plot), pdf_plot, # as_ggplot(leg_pdf_plot), pdf_plot # empty_plot, empty_plot
                   E_all[[1]]$E, leg, E_all[[1]]$E_diff,
-                  E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff,
-                  E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff,
+                  E_all[[2]]$E, empty_plot, E_all[[2]]$E_diff, # Change from 4x2 to 2x2
+                  E_all[[3]]$E, empty_plot, E_all[[3]]$E_diff, # Change from 4x2 to 2x2
                   labels = c("", "", "",
                              "ALDIS", "", "Density plot",
-                             "ECMWF +0 day", "", "ECMWF - ALDIS +0 day",
-                             "ECMWF +1 day", "", "ECMWF - ALDIS +1 day",
-                             "ECMWF +2 day", "", "ECMWF - ALDIS +2 day"),
+                             "ECMWF +0 day", "", "ECMWF - ALDIS +0 day", # Change from 4x2 to 2x2
+                             "ECMWF +1 day", "", "ECMWF - ALDIS +1 day", # Change from 4x2 to 2x2
+                             "ECMWF +2 day", "", "ECMWF - ALDIS +2 day" # Change from 4x2 to 2x2
+                             ),
                   font.label = list(size = text_size, color = "black",
                                     face = "bold", family = NULL),
-                  nrow = 5, ncol = 3,
+                  nrow = 5, ncol = 3, # nrow = 5 nrow = 3 # Change from 4x2 to 2x2
                   heights = plot_heights,
                   widths = c(plot_width, 1, plot_width+0.19), legend = "none", # Make extra column instead of +019 because it makes plots different size
                   label.x = label_x_indent, label.y = label_y_indent,
@@ -630,9 +632,9 @@ plot_map <- function(ptd, ptp, leadtime_ini = NULL,
   
   # Get width and height for save_plot
   ratio1plt <- 10/7.10 # ratio of length over height of 1 plot
-  height <- 6*4 # 4 rows of plots with the height 6
+  height <- 6*4 # 6*4 6*2 4 rows of plots with the height 6 # Change from 4x2 to 2x2
   
-  ratio <- 2/4*ratio1plt # 2 columns over 4 rows of plots, width per height
+  ratio <- 2/4*ratio1plt # 2 columns over 4 rows of plots, width per height 2/4*ratio1plt 2/2*ratio1plt # Change from 4x2 to 2x2
   width <- height*ratio # Width of the plot: 6*4*2/4*10/7.10
   
   
@@ -1346,17 +1348,17 @@ title_path_maker <- function(ptd, ptp, leadtime, year, title,
   # named differently than just the whole year sequence.
   # With an "s" for season and "m" for month.
   if (!is.null(season)) {
-    title <- paste(title, season_str[season], sprintf("from %d to %d between %02d and %02d UTC", year[1], year[2], (leadtime-6), leadtime))
+    title <- paste(title, season_str[season], sprintf("from %d to %d from %02d to %02d UTC", year[1], year[2], (leadtime-6), leadtime))
     ptagg <- file.path(ptd, "MERGED", sprintf("EC_ALD_agg_%d_%d_s%s_%02dh_to_%02dh.rds", year[1], year[2], season_str[season], (leadtime-6), leadtime))
     ptp <- file.path(ptp, sprintf("A_E_%d_%d_s%s_%02dh_to_%02dh.svg", year[1], year[2], season_str[season], (leadtime-6), leadtime))
     
   } else if (!is.null(month)) {
-    title <- paste(title, month_str[month], sprintf("from %d to %d between %02d and %02d UTC", year[1], year[2], (leadtime-6), leadtime))
+    title <- paste(title, month_str[month], sprintf("from %d to %d from %02d to %02d UTC", year[1], year[2], (leadtime-6), leadtime))
     ptagg <- file.path(ptd, "MERGED", sprintf("EC_ALD_agg_%d_%d_m%s_%02dh_to_%02dh.rds", year[1], year[2], month_str[month], (leadtime-6), leadtime))
     ptp <- file.path(ptp, sprintf("A_E_%d_%d_m%s_%02dh_to_%02dh.svg", year[1], year[2], month_str[month], (leadtime-6), leadtime))
     
   } else if (all(is.null(season), is.null(month))) {
-    title <- paste(title, sprintf("from %d to %d between %02d and %02d UTC", year[1], year[2], (leadtime-6), leadtime))
+    title <- paste(title, sprintf("from %d to %d from %02d to %02d UTC", year[1], year[2], (leadtime-6), leadtime))
     ptagg <- file.path(ptd, "MERGED", sprintf("EC_ALD_agg_%d_%d_%02dh_to_%02dh.rds", year[1], year[2], (leadtime-6), leadtime))
     ptp <- file.path(ptp, sprintf("A_E_%d_%d_%02dh_to_%02dh.svg", year[1], year[2], (leadtime-6), leadtime))
     
